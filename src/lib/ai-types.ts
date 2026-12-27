@@ -1,0 +1,41 @@
+import type { Bucket } from './sort.ts';
+
+/** What passes between the app and api/ai.ts. */
+export interface Sorted {
+  text: string;
+  bucket: Bucket;
+}
+/** Ways around an obstacle, and the earlier reports the same one shows up in. */
+export interface Ideas {
+  seen: string[];
+  ways: { hands: string; when: string; then: string }[];
+}
+/** What the analyser finds in someone's reports. */
+export interface Analysis {
+  headline: string;
+  /** things that come back or change, with the reports they show up in */
+  patterns: { text: string; days: string[] }[];
+  /** how this stretch relates to the ambition; empty without one */
+  ambition: string;
+  /** what, by their own words, is behind it; empty when they have not said */
+  cause: string;
+  /** the one thing it would need to know */
+  question: string;
+}
+/** One thing the recommender suggests. */
+export interface Step {
+  do: string;
+  why: string;
+}
+/** What the reviewer makes of one step. */
+export interface Check {
+  keep: boolean;
+  problem: string;
+}
+/** What the three of them hand over together. */
+export interface Advice extends Analysis {
+  steps: Step[];
+  /** what the reviewer threw out, and why */
+  dropped: (Step & { problem: string })[];
+  reviewed: boolean;
+}

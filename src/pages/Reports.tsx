@@ -1,0 +1,64 @@
+import { Copy } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { ReportBody } from '../components/ReportBody';
+import { Received } from '../components/Reactions';
+import { longDate, shortDate } from '../lib/dates';
+import { asMessage } from '../lib/message';
+import { answerIn, doneIn, notesOf, pastReports, pledgeOf, useStore, wins } from '../lib/store';
+import { toast } from '../lib/toast';
+
+export default function Reports() {
+  const s = useStore();
+  const [params, setParams] = useSearchParams();
+  const reports = pastReports(s);
+  const report = reports.find((r) => r.id === params.get('id')) ?? reports[0];
+  const seenBy = report ? s.circles.filter((c) => report.to[c.id]).map((c) => `${c.name}, ${shortDate(report.to[c.id])}`) : [];
+
+  const copy = async () => {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(asMessage(report, notesOf(s, report.id), doneIn(s, report.id), answerIn(s, report.id), pledgeOf(s, report.id)));
+      toast('Copied as a message');
+    } catch {
+      toast('The browser blocked copying. Allow clipboard access and try again.');
+    }
+  };
+
+  return (
+    <>
+      <h1 className="title">
+        My reports <span>{reports.length} so far</span>
+      </h1>
+      {report ? (
+        <div className="split">
+          <nav className="days" aria-label="Reports">
+            {reports.map((r) => {
+              const notes = notesOf(s, r.id);
+              return (
+                <button key={r.id} aria-current={r === report || undefined} onClick={() => setParams({ id: r.id }, { replace: true })}>
+                  <b>{shortDate(r.day)}</b>
+                  <span>
+                    {wins(s, r.id)} well, {notes.filter((n) => n.bucket === 'wrong').length} wrong
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+          <article className="sheet">
+            <div className="sheet-head">
+              <h2>{longDate(report.day)}</h2>
+              <button className="chip" onClick={copy}>
+                <Copy size={15} aria-hidden="true" /> Copy
+              </button>
+            </div>
+            <p className="quiet">{seenBy.length ? `Opened in ${seenBy.join('; ')}` : 'Only you can see this one'}</p>
+            <ReportBody report={report} />
+            {seenBy.length > 0 && <Received reportId={report.id} />}
+          </article>
+        </div>
+      ) : (
+        <p className="sheet quiet">Your reports are kept here once they close.</p>
+      )}
+    </>
+  );
+}
