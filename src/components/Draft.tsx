@@ -1,3 +1,4 @@
+import { Solved } from './Leetcode';
 import { ArrowLeftRight, Check, X } from 'lucide-react';
 import { SECTIONS } from '../lib/message';
 import { actions, type Note, type Todo } from '../lib/store';
@@ -70,6 +71,7 @@ export function Draft({ notes, done, fresh }: { notes: Note[]; done: Todo[]; fre
           );
         })}
       </div>
+      <Solved />
     </section>
   );
 }

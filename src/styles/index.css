@@ -138,7 +138,7 @@ body {
   transition: background 0.2s;
 }
 .chip:hover {
-  background: rgb(60 84 220 / 0.16);
+  background: rgb(20 22 30 / 0.13);
 }
 .chip[aria-pressed='true'] {
   background: var(--mint);
@@ -220,12 +220,36 @@ body {
   }
 }
 
-/* App shell: night at the top, morning at the bottom */
+/* App shell: black, with fine silver glitter falling behind everything and settling at the bottom */
+html:has(.app) {
+  background: #000;
+}
 .app {
   position: relative;
   min-height: 100dvh;
-  background: linear-gradient(#060921, #0c1658 210px, #2440cf 500px, #6d88f8 740px, #b9c6ff 1000px, #e3e8ff 1330px, #eff1ff 1700px);
+  isolation: isolate;
+  background: #000;
+  color: var(--ink);
   animation: settle 0.9s 0.35s both;
+}
+.app,
+.dialog,
+.toast {
+  --ink: #0e0f12;
+  --ink-2: #4a4c54;
+  --ink-3: #62646d;
+  --line: rgb(20 22 30 / 0.12);
+  --wash: rgb(20 22 30 / 0.065);
+  --cobalt: #0c7d64;
+}
+.glitter {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(transparent 62%, rgb(190 194 204 / 0.13));
+  pointer-events: none;
 }
 @keyframes settle {
   from {
@@ -262,14 +286,14 @@ body {
   box-shadow: 0 0 0 3px rgb(255 255 255 / 0.3);
 }
 .me-link.active .avatar {
-  box-shadow: 0 0 0 3px #101a5c, 0 0 0 5px #fff;
+  box-shadow: 0 0 0 3px #000, 0 0 0 5px #fff;
 }
 .nav {
   display: flex;
   gap: 2px;
   padding: 5px;
   border-radius: 99px;
-  background: rgb(150 172 255 / 0.17);
+  background: rgb(36 37 42 / 0.92);
 }
 .nav-link {
   display: grid;
@@ -315,7 +339,7 @@ body {
 }
 .title span {
   display: block;
-  color: #93a8ff;
+  color: #a6a9b2;
   font-weight: 300;
 }
 .title-row {
@@ -335,7 +359,7 @@ body {
   display: flex;
   padding: 3px;
   border-radius: 99px;
-  background: rgb(150 172 255 / 0.17);
+  background: rgb(36 37 42 / 0.92);
 }
 .stepper .icon-btn {
   color: #fff;
@@ -347,19 +371,20 @@ body {
 /* Hero: write on the left, the report's orb on the right */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.42fr) minmax(330px, 1fr);
-  gap: 24px 56px;
-  margin-bottom: 44px;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: center;
+  gap: 24px 72px;
+  margin-bottom: 28px;
 }
 .stack {
   border-radius: 34px;
-  background: rgb(196 208 255 / 0.34);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 50px 90px -50px rgb(4 8 40 / 0.9);
+  background: rgb(44 45 50 / 0.92);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18), 0 50px 90px -50px #000;
 }
 .capture {
   padding: 30px 32px 26px;
   border-radius: 34px;
-  background: linear-gradient(176deg, #e4e9ff, #fff 60%);
+  background: linear-gradient(176deg, #e2e3e7, #fff 60%);
 }
 textarea {
   display: block;
@@ -372,12 +397,12 @@ textarea:focus-visible,
   outline: none;
 }
 textarea::placeholder {
-  color: #6a74a6;
+  color: #6d6f79;
   opacity: 1;
 }
 .capture textarea {
   field-sizing: content;
-  min-height: 168px;
+  min-height: 116px;
   max-height: 380px;
   font-size: 32px;
   font-weight: 400;
@@ -408,7 +433,7 @@ textarea::placeholder {
   font-weight: 500;
 }
 .tray .tray-label {
-  color: #d5ddff;
+  color: #d3d5db;
   font-size: 14px;
   font-weight: 400;
 }
@@ -419,18 +444,13 @@ textarea::placeholder {
 .tray-word .big {
   margin: 2px 0 4px;
 }
-.tray .tray-plan {
-  max-width: 52ch;
-  margin-bottom: 6px;
-  font-weight: 400;
-  text-wrap: pretty;
-}
 .tray-tools {
   display: flex;
+  align-items: center;
   flex: none;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 6px 18px;
 }
 .big {
   font-size: 23px;
@@ -451,9 +471,8 @@ textarea::placeholder {
 }
 .orb-wrap {
   position: relative;
-  width: min(100%, 350px);
+  width: 100%;
   aspect-ratio: 1;
-  margin: -26px auto 0;
 }
 .orb {
   position: absolute;
@@ -468,7 +487,7 @@ textarea::placeholder {
 }
 .orb-wrap circle {
   fill: none;
-  stroke: rgb(178 194 255 / 0.22);
+  stroke: rgb(200 203 212 / 0.22);
   stroke-width: 0.5;
 }
 .orb-wrap circle + circle {
@@ -478,8 +497,7 @@ textarea::placeholder {
   transition: stroke-dasharray 0.9s var(--ease);
 }
 .share-body {
-  max-width: 350px;
-  margin: 0 auto;
+  text-align: center;
 }
 .share h2 {
   font-size: 27px;
@@ -489,7 +507,7 @@ textarea::placeholder {
 }
 .share-when {
   text-wrap: balance;
-  color: #dbe2ff;
+  color: #d3d5db;
 }
 .share .link {
   color: #fff;
@@ -509,14 +527,14 @@ textarea::placeholder {
   width: 100%;
   padding: 9px 16px 9px 12px;
   border-radius: 18px;
-  background: rgb(178 194 255 / 0.15);
+  background: rgb(36 37 42 / 0.92);
   font-weight: 500;
   line-height: 1.3;
   text-align: left;
   transition: background 0.2s;
 }
 .pick button:hover {
-  background: rgb(178 194 255 / 0.27);
+  background: rgb(54 55 62 / 0.95);
 }
 .pick i {
   flex: none;
@@ -537,9 +555,8 @@ textarea::placeholder {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.pick small,
-.going small {
-  color: #dbe2ff;
+.pick small {
+  color: #d3d5db;
   font-size: 14px;
   font-weight: 400;
 }
@@ -552,27 +569,16 @@ textarea::placeholder {
 .dialog .pick small {
   color: var(--ink-2);
 }
-.going {
-  margin: 10px 0 8px;
-}
-.going li {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px 0;
-  border-bottom: 1px solid rgb(200 212 255 / 0.25);
-  font-weight: 500;
-}
 .btn-light {
   background: #fff;
   color: var(--ink);
 }
 .btn-glass {
-  background: rgb(150 172 255 / 0.2);
+  background: rgb(44 45 50 / 0.92);
   color: #fff;
 }
 .btn-glass:hover {
-  background: rgb(150 172 255 / 0.34);
+  background: rgb(64 66 73 / 0.95);
 }
 .btn-danger {
   background: var(--danger);
@@ -587,12 +593,78 @@ textarea::placeholder {
   background: var(--mint);
 }
 
+/* Two views of one page */
+.tabs {
+  gap: 2px;
+  padding: 5px;
+  border-radius: 99px;
+  background: rgb(36 37 42 / 0.92);
+  color: #fff;
+}
+.tabs button {
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 99px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.tabs button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.tabs [aria-pressed='true'],
+.tabs [aria-pressed='true']:hover {
+  background: #fff;
+  color: var(--ink);
+}
+/* Kept, but out of the way until asked for */
+.more {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.more summary {
+  width: fit-content;
+  min-height: 32px;
+  color: var(--ink-2);
+  font-weight: 500;
+  cursor: pointer;
+}
+.found .more {
+  grid-column: 1 / -1;
+}
+.found .more h3 {
+  margin-top: 14px;
+}
+.solved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.solved p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.solved b {
+  font-weight: 500;
+}
+.solved small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.solved .chip {
+  flex: none;
+}
+
 /* Sheets */
 .sheet {
   padding: 28px 32px;
   border-radius: 34px;
-  background: linear-gradient(176deg, rgb(238 241 255 / 0.95), #fff 220px);
-  box-shadow: 0 40px 70px -52px rgb(12 22 100 / 0.85);
+  background: linear-gradient(176deg, #ebecef, #fff 220px);
+  box-shadow: 0 40px 70px -52px #000;
 }
 .sheet h2 {
   font-size: 22px;
@@ -627,7 +699,7 @@ textarea::placeholder {
   margin-top: 24px;
   padding: 9px 20px;
   border-radius: 24px;
-  background: rgb(238 241 255 / 0.9);
+  background: #ebecef;
   color: var(--ink);
   font-size: 15px;
   text-wrap: pretty;
@@ -662,7 +734,7 @@ textarea::placeholder {
 
 /* Threads: each part of a report is a line, each note a bead on it */
 [data-part='well'] {
-  --part: var(--cobalt);
+  --part: #0f9f7f;
 }
 [data-part='wrong'] {
   --part: var(--rose);
@@ -852,6 +924,9 @@ textarea::placeholder {
   color: var(--ink);
   text-decoration: none;
 }
+.narrow {
+  max-width: 760px;
+}
 .todos + .help {
   margin-top: 14px;
 }
@@ -986,7 +1061,7 @@ textarea::placeholder {
   stroke-width: 2.5;
 }
 .plot line {
-  stroke: rgb(30 42 120 / 0.22);
+  stroke: rgb(20 22 30 / 0.22);
 }
 .plot circle {
   fill: var(--part);
@@ -1012,7 +1087,7 @@ textarea::placeholder {
   transition: background 0.2s;
 }
 .plot a:hover {
-  background: rgb(60 84 220 / 0.07);
+  background: rgb(20 22 30 / 0.06);
 }
 .trend {
   padding-bottom: 62px;
@@ -1061,7 +1136,7 @@ textarea::placeholder {
   font-weight: 500;
 }
 .days span {
-  color: #dbe2ff;
+  color: #d3d5db;
   font-size: 15px;
 }
 .days button:hover {
@@ -1159,7 +1234,7 @@ textarea::placeholder {
   align-items: center;
 }
 .faces .avatar {
-  box-shadow: 0 0 0 2.5px #fbfcff;
+  box-shadow: 0 0 0 2.5px #fff;
 }
 .faces .avatar + .avatar,
 .faces b {
@@ -1176,7 +1251,7 @@ textarea::placeholder {
 .btn.faces .avatar {
   width: 30px;
   height: 30px;
-  box-shadow: 0 0 0 2px #26337f;
+  box-shadow: 0 0 0 2px #2b2c31;
 }
 .btn.faces > span:last-child {
   margin-left: 10px;
@@ -1400,7 +1475,7 @@ textarea::placeholder {
   gap: 12px 28px;
   margin-bottom: 30px;
   padding-bottom: 20px;
-  border-bottom: 1px solid rgb(178 194 255 / 0.22);
+  border-bottom: 1px solid rgb(200 203 212 / 0.22);
   color: #fff;
 }
 .ambition > div {
@@ -1409,7 +1484,7 @@ textarea::placeholder {
   overflow-wrap: anywhere;
 }
 .ambition .tray-label {
-  color: #b9c6ff;
+  color: #b4b7c0;
   font-size: 14px;
 }
 .trail {
@@ -1429,49 +1504,12 @@ textarea::placeholder {
   background: linear-gradient(90deg, var(--mint) 50%, transparent 50%);
 }
 .trail [data-kept='no'] {
-  box-shadow: inset 0 0 0 1.5px rgb(178 194 255 / 0.55);
+  box-shadow: inset 0 0 0 1.5px rgb(200 203 212 / 0.55);
 }
 .towards {
   margin: 6px 0 14px;
 }
 
-/* What the orb's colours stand for */
-.orb-key {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 16px;
-  max-width: 350px;
-  margin: -6px auto 16px;
-  color: #dbe2ff;
-  font-size: 14px;
-  text-align: center;
-  text-wrap: balance;
-}
-.orb-key li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-.orb-key li::before {
-  content: '';
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--mint);
-}
-.orb-key [data-orb='wrong']::before {
-  background: #ff5c9e;
-}
-.orb-key [data-orb='improve']::before {
-  background: #ffb84d;
-}
-.share-note {
-  margin-top: 10px;
-  color: #dbe2ff;
-  font-size: 14px;
-  text-wrap: pretty;
-}
 .chip:disabled {
   opacity: 0.6;
 }
@@ -1567,7 +1605,7 @@ textarea::placeholder {
   color: var(--ink);
 }
 .gate .btn-plain:hover {
-  background: rgb(60 84 220 / 0.16);
+  background: rgb(20 22 30 / 0.13);
 }
 .gate-foot {
   display: flex;
@@ -1679,7 +1717,7 @@ textarea::placeholder {
   overflow-wrap: anywhere;
 }
 .options button:hover {
-  background: rgb(60 84 220 / 0.16);
+  background: rgb(20 22 30 / 0.13);
 }
 .options button[aria-pressed='true'] {
   background: var(--ink);
@@ -1701,7 +1739,7 @@ textarea::placeholder {
   flex: 1 1 100%;
 }
 .dialog::backdrop {
-  background: rgb(6 9 33 / 0.6);
+  background: rgb(0 0 0 / 0.66);
 }
 .dialog[open] {
   animation: rise 0.5s var(--ease) both;
@@ -1821,15 +1859,8 @@ textarea::placeholder {
     align-items: center;
     gap: 22px;
   }
-  .orb-wrap {
-    margin: 0;
-  }
   .share-body {
-    margin: 0;
-  }
-  /* Writing comes first, with the orb under it, so the night reaches further down. */
-  .app:has(.hero) {
-    background: linear-gradient(#060921, #0c1658 300px, #2440cf 900px, #3f5be6 1450px, #b9c6ff 1850px, #eff1ff 2300px);
+    text-align: left;
   }
   .pair,
   .found {
@@ -1853,7 +1884,7 @@ textarea::placeholder {
     right: 12px;
     bottom: max(12px, env(safe-area-inset-bottom));
     left: 12px;
-    background: rgb(11 16 48 / 0.94);
+    background: #1e1f23;
   }
   .nav-link {
     flex: 1;
@@ -1872,11 +1903,11 @@ textarea::placeholder {
     gap: 0;
   }
   .orb-wrap {
-    width: 270px;
-    margin: -20px auto -6px;
+    width: 200px;
+    margin: 0 auto;
   }
   .share-body {
-    max-width: none;
+    text-align: center;
   }
   .share .btn {
     width: 100%;

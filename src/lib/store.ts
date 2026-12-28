@@ -93,6 +93,14 @@ export interface Ambition {
   shared: boolean;
 }
 
+/** A LeetCode problem someone got accepted, once per day. */
+export interface Solve {
+  by: string;
+  slug: string;
+  title: string;
+  day: string;
+}
+
 export interface State {
   sample: boolean;
   /** everyone known to this app, me first */
@@ -112,6 +120,12 @@ export interface State {
   noPledges?: boolean;
   /** nor for ambitions, or promises that begin at once: 0003_ambition.sql has not been run */
   noAmbition?: boolean;
+  /** mine, and those in reports I can read. Accounts only. */
+  solves?: Solve[];
+  /** my LeetCode account, and when it was last checked */
+  leetcode?: { username: string; synced?: string };
+  /** 0004_leetcode.sql has not been run */
+  noLeetcode?: boolean;
   /** circle id → how many are ready for its next share day. Only the server knows, as waiting reports are hidden. */
   ready?: Record<string, number>;
 }
@@ -146,8 +160,15 @@ export const wins = (s: State, reportId: string) => notesOf(s, reportId).filter(
 export const pledgeOf = (s: State, reportId: string, atOnce = false) => s.pledges.find((p) => p.madeIn === reportId && !!p.atOnce === atOnce);
 /** The promise answered in a report. */
 export const answerIn = (s: State, reportId: string) => s.pledges.find((p) => p.answer?.in === reportId);
+/** The problems solved during a report, each counted once. */
+export function solvedIn(s: State, reportId: string): Solve[] {
+  const r = s.reports.find((x) => x.id === reportId);
+  if (!r) return [];
+  const bySlug = new Map((s.solves ?? []).filter((x) => x.by === r.authorId && x.day >= r.from && x.day <= r.day).map((x) => [x.slug, x]));
+  return [...bySlug.values()];
+}
 export const isEmpty = (s: State, reportId: string) =>
-  !notesOf(s, reportId).length && !doneIn(s, reportId).length && !s.pledges.some((p) => p.madeIn === reportId) && !answerIn(s, reportId);
+  !solvedIn(s, reportId).length && !notesOf(s, reportId).length && !doneIn(s, reportId).length && !s.pledges.some((p) => p.madeIn === reportId) && !answerIn(s, reportId);
 export const isSent = (r: Report) => Object.keys(r.to).length > 0;
 
 const mine = (s: State) => s.reports.filter((r) => r.authorId === ME);
@@ -481,6 +502,9 @@ export async function findPeople(text: string): Promise<Person[]> {
   return people;
 }
 
+/** The username in what was typed, which may be the address of a profile. */
+export const leetcodeName = (text: string) => text.trim().replace(/^.*leetcode\.com\/(u\/)?/i, '').replace(/[/?#].*$/, '');
+
 export const actions = {
   /** Splits and sorts free text into the open report, unless it comes sorted already. `saved` turns false if it could not be kept. */
   addNotes(raw: string, sorted = arrange(raw)): { added: Note[]; saved: Promise<boolean> } {
@@ -652,6 +676,33 @@ export const actions = {
   },
   /** The secret part of a circle's invite link. Only accounts have one. */
   inviteLink: (id: string): Promise<string> => (server ? server.inviteLink(id) : Promise.resolve('')),
+
+  /** A username, or the address of a profile. No words takes it away. Returns what is wrong, or nothing. */
+  async setLeetcode(text: string): Promise<string> {
+    const name = leetcodeName(text);
+    if (name && !/^[A-Za-z0-9_-]{1,40}$/.test(name)) return 'That doesn’t look like a LeetCode username.';
+    if (!server) return 'Sign in first.';
+    try {
+      await ask((s) => s.setLeetcode(name));
+    } catch {
+      return 'That didn’t save. Check your connection and try again.';
+    }
+    return '';
+  },
+  /** Asks LeetCode now, and says how it went. */
+  async syncLeetcode(): Promise<void> {
+    if (!server) return;
+    try {
+      const said = await server.syncLeetcode();
+      await refresh();
+      if (said === 'done') toast('LeetCode is up to date');
+      else if (said === 'failed') toast('LeetCode didn’t answer for that username. Check it on your profile.');
+      else toast('LeetCode is slow to answer. Try again in a minute.');
+    } catch (e) {
+      console.error('Not synced', e);
+      toast('Could not sync. Check your connection and try again.');
+    }
+  },
 
   /** Returns what is wrong, or nothing once it is saved. */
   async setProfile(name: string, handle: string): Promise<string> {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { ArenaCanvas } from './scene/ArenaCanvas';
 import { FilmCanvas } from './scene/FilmCanvas';
+import { Glitter } from './scene/Glitter';
 import { Entry } from './components/Entry';
 import { Gate } from './components/Gate';
 import { Mark } from './components/Mark';
@@ -17,9 +18,9 @@ import { Avatar } from './components/Avatar';
 import { ME, person, useStore } from './lib/store';
 
 const NAV = [
-  { to: '/', label: 'Dashboard' },
+  { to: '/', label: 'Home' },
   { to: '/todo', label: 'To do' },
-  { to: '/reports', label: 'My reports' },
+  { to: '/reports', label: 'Progress' },
   { to: '/circles', label: 'Circles' },
 ];
 
@@ -90,6 +91,7 @@ function Shell() {
       {film && <FilmCanvas go={ready} onHandover={() => setHanded(true)} onEnd={endFilm} />}
       {entered ? (
         <div className="app">
+          <Glitter />
           <header className="topbar">
             <button className="wordmark" onClick={() => go(false)} aria-label="Own, back to the entrance">
               <Mark /> Own

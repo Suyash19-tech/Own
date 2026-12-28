@@ -410,11 +410,6 @@ export function PledgeTray() {
           <>
             <p className="tray-label">{shown === next ? 'Your promise for next time' : 'Your promise'}</p>
             <p className="big">{shown.text}</p>
-            {shown.plan && (
-              <p className="tray-plan">
-                If {shown.plan.when}, {shown.plan.then}
-              </p>
-            )}
             <p className="tray-label">
               {shown === next ? `It starts when this report closes, ${countdown(now, report.day)}` : `You answer for it on ${shortDate(report.day)}, ${countdown(now, report.day)}`}
             </p>
@@ -438,7 +433,7 @@ export function PledgeTray() {
           </button>
         )}
         {shown && (
-          <button className="chip" onClick={() => start(shown === next || fresh ? 'pick' : 'plan')}>
+          <button className="link" onClick={() => start(shown === next || fresh ? 'pick' : 'plan')}>
             {shown === next || fresh ? 'Change' : shown.plan ? 'Change plan' : 'Make a plan'}
           </button>
         )}

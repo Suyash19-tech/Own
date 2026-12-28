@@ -17,7 +17,7 @@ Most apps ask what you did. Own asks whether the thing you said you would change
 
 ### 1. Say what it is all for
 
-Your ambition sits at the top and stays there for months. Every promise is a step towards it. It is private unless you choose to show it to your circles.
+Your ambition sits at the top of **Progress** and stays there for months. Every promise is a step towards it. It is private unless you choose to show it to your circles.
 
 ![The dashboard, with the ambition, a place to write, the promise and the report orb](docs/screenshots/dashboard.jpg)
 
@@ -31,7 +31,7 @@ One messy line is enough, good and bad together. It works in English, Hindi and 
 
 ### 3. It sorts itself, and three agents read it
 
-Your words land in the right column, unchanged. Then:
+Your words land in the right column, unchanged. On **Progress**, next to how your reports compare:
 
 - the **Analyser** finds what is true in your reports, and only calls something a pattern if it is in at least two of them,
 - the **Recommender** suggests small next steps, which go to your to-do list with one tap,
@@ -50,6 +50,10 @@ Pick one thing from "To improve". Then write what really stops you, which part i
 What you tick off goes into the report by itself.
 
 ![The to-do page](docs/screenshots/todo.jpg)
+
+### LeetCode counts itself
+
+Add your LeetCode username on your profile. The questions you solve join your report, checked every night just after midnight in India and whenever you press **Sync**. No password is needed. It uses LeetCode's public but unofficial API, so it may stop working if LeetCode changes it.
 
 ### 6. Share it on the day
 
