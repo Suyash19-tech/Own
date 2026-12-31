@@ -66,7 +66,7 @@ export async function localServer(port = 0, files = migrations()) {
     const cond = where.length ? ` where ${where.join(' and ')}` : '';
     if (req.method === 'GET') {
       const cols = url.searchParams.get('select') === '*' ? '*' : url.searchParams.get('select')!.split(',').map(word).join(', ');
-      const order = url.searchParams.get('order')?.split(',').map((o) => word(o.split('.')[0])).join(', ');
+      const order = url.searchParams.get('order')?.split(',').map((o) => `${word(o.split('.')[0])}${o.includes('.desc') ? ' desc' : ''}`).join(', ');
       const rows = (await run(
         `select coalesce(json_agg(t), '[]') j from (select ${cols} from ${table}${cond}${order ? ` order by ${order}` : ''} limit ${Number(url.searchParams.get('limit') ?? 1000)} offset ${Number(url.searchParams.get('offset') ?? 0)}) t`,
         args,

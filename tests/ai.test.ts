@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { faithful, language, POST } from '../api/ai.ts';
+import { faithful, honest, language, POST, tidy } from '../api/ai.ts';
 
 const n = (...t: string[]) => t.map((text) => ({ text, bucket: 'well' as const }));
 
@@ -67,31 +67,21 @@ test('plan ideas only point at reports that exist', async () => {
   }
 });
 
-test('the analyser cannot claim a pattern without two real reports, and the reviewer must check every step', async () => {
-  const real = globalThis.fetch;
-  let said: object[] = [];
-  globalThis.fetch = (async (url: string) =>
-    String(url).includes('/auth/') ? Response.json({ id: 'u3' }) : Response.json({ choices: [{ message: { content: JSON.stringify(said.shift()) } }] })) as typeof fetch;
-  process.env.GROQ_API_KEY = 'test';
-  const post = async (body: object) => {
-    const r = await POST(new Request('http://x', { method: 'POST', headers: { authorization: 'x' }, body: JSON.stringify({ reports: [{ day: 'Dec 5' }, { day: 'Dec 12' }], ...body }) }));
-    return { status: r.status, body: await r.json() };
-  };
-  try {
-    said = [{ headline: 'h', ambition: 'made up', cause: '', question: 'q', patterns: [{ text: 'late', days: ['Dec 5', 'Dec 12', 'May 1'] }, { text: 'once', days: ['Dec 5', 'Dec 5'] }] }];
-    const a = await post({ task: 'analyse' });
-    assert.deepEqual(a.body.patterns, [{ text: 'late', days: ['Dec 5', 'Dec 12'] }]);
-    assert.equal(a.body.ambition, '', 'there was none to speak of');
+test('tidying never changes a number, a "not" or the size of a trouble', () => {
+  const lc = ['Did 3 questions (1 Easy & 2 Python)', 'Did a Python question today'];
+  assert.ok(honest(lc, 'Did 3 questions (1 Easy & 2 Python), and a Python question today', 'well'));
+  assert.ok(!honest(lc, 'Did 4 questions (1 Easy & 3 Python)', 'well'), 'they may overlap, so nothing is added up');
+  assert.ok(!honest(lc, 'Did four questions, 3 of 1 easy & 2 Python', 'well'));
+  assert.ok(!honest(lc, 'Did questions, mostly Python', 'well'), 'numbers may not go missing');
+  assert.ok(honest(['Completed Docker', 'Pick one Docker idea, build a tiny image now'], 'Completed Docker and built a tiny image', 'well'));
+  assert.ok(!honest(['Completed Docker', 'Built an image'], 'Completed Docker with great success, building strong skills', 'well'));
+  assert.ok(!honest(["Didn't apply", 'Did not apply again'], 'Did apply again', 'wrong'));
+  assert.ok(!honest(['Fought with my brother', 'Shouted at my brother'], 'Fought with my brother', 'wrong'), 'trouble stays whole');
+  assert.ok(honest(['Late soya', 'Phir se late soya, reels dekhi'], 'Phir se late soya, reels dekhi', 'wrong'));
+});
 
-    said = [{ steps: [{ do: 'Update CV.', why: 'x' }, { do: 'Run one example.', why: 'x' }] }];
-    const r = await post({ task: 'recommend', analysis: {}, todos: ['update cv'] });
-    assert.deepEqual(r.body, [{ do: 'Run one example', why: 'x' }], 'not what is on the list already');
-
-    const check = (number: number, keep: boolean) => ({ effect: 'e', keep, number, problem: 'p' });
-    const steps = [{ do: 'a', why: '' }, { do: 'b', why: '' }];
-    said = [{ checks: [check(1, true)] }, { checks: [check(2, false), check(1, true)] }];
-    assert.deepEqual((await post({ task: 'review', steps })).body, [{ keep: true, problem: '' }, { keep: false, problem: 'p' }]);
-  } finally {
-    globalThis.fetch = real;
-  }
+test('only sound groups are offered, each note once and in its own part', () => {
+  const notes = [...n('Ran', 'Ran again', 'Swam'), { text: 'Ran late', bucket: 'wrong' as const }];
+  assert.deepEqual(tidy(notes, [{ numbers: [2, 1, 1], text: 'ran again.' }, { numbers: [1, 3], text: 'Ran, swam' }]), [{ numbers: [1, 2], text: 'Ran again' }]);
+  assert.deepEqual(tidy(notes, [{ numbers: [1, 4], text: 'Ran late' }, { numbers: [9], text: 'x' }, { numbers: [], text: 'x' }, { numbers: [3], text: 'Swam' }]), []);
 });

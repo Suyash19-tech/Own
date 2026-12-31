@@ -1,5 +1,5 @@
 import { shortDate } from './dates.ts';
-import { answerIn, doneIn, ME, notesOf, type State } from './store.ts';
+import { answerIn, doneIn, ME, writtenIn, type State } from './store.ts';
 
 /** The promise answered in a report. */
 function promised(s: State, reportId: string) {
@@ -13,7 +13,7 @@ export function history(s: State) {
     .filter((r) => r.authorId === ME)
     .slice(-7)
     .map((r) => {
-      const notes = notesOf(s, r.id);
+      const notes = writtenIn(s, r.id);
       const of = (b: string) => notes.filter((n) => n.bucket === b).map((n) => n.text);
       return {
         day: shortDate(r.day),

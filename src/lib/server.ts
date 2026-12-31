@@ -2,8 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { dayKey } from './dates.ts';
 import type { Bucket } from './sort.ts';
 import {
-  COLORS, isEmpty, ME, openReport, replan, risingIds, roll,
-  type Circle, type Kept, type Member, type Note, type Person, type Plan, type Reaction, type Report, type State, type Todo,
+  COLORS, isEmpty, ME, openReport, solvedIn, replan, risingIds, roll,
+  type Circle, type Kept, type Member, type Merge, type Note, type Person, type Plan, type Reaction, type Report, type State, type Todo,
 } from './store.ts';
 
 const PAGE = 1000;
@@ -58,21 +58,23 @@ export function server(db: SupabaseClient, uid: string) {
 
     /** Everything I am allowed to see, or nothing if I have not picked an ID yet. */
     async load(now: string): Promise<State | null> {
-      const [profiles, circles, members, invites, reports, sent, notes, todos, reactions, promises, plans, answers, ambitions, checks] = await Promise.all([
+      const [profiles, circles, members, invites, reports, sent, notes, todos, reactions, promises, plans, answers, ambitions, checks, solves, accounts] = await Promise.all([
         all<Person>('profiles', 'id'),
         all<{ id: string; name: string; next_share: string; every: number; editors: Circle['editors'] }>('circles', 'created_at', 'id'),
         all<{ circle_id: string; user_id: string; role: Member['role']; since: string }>('circle_members', 'joined_at', 'user_id'),
         all<{ circle_id: string; user_id: string }>('invites', 'created_at', 'circle_id', 'user_id'),
         all<{ id: string; author_id: string; from_day: string; day: string }>('reports', 'from_day', 'id'),
         all<{ report_id: string; circle_id: string; opens_on: string }>('report_circles', 'opens_on', 'report_id', 'circle_id'),
-        all<{ id: string; report_id: string; text: string; bucket: Bucket }>('notes', 'created_at', 'id'),
-        all<{ id: string; text: string; done_in: string | null; created_at: string }>('todos', 'created_at', 'id'),
+        all<{ id: string; report_id: string; text: string; bucket: Bucket; merged_into?: string | null }>('notes', 'created_at', 'id'),
+        all<{ id: string; text: string; done_in: string | null; created_at: string; merged_into?: string | null }>('todos', 'created_at', 'id'),
         all<{ report_id: string; circle_id: string; user_id: string; kind: Reaction }>('reactions', 'report_id', 'circle_id', 'user_id', 'kind'),
         maybe(all<{ id: string; user_id: string; made_in: string; text: string; at_once?: boolean; created_at: string }>('promises', 'created_at', 'id')),
         maybe(all<{ promise_id: string; obstacle: string; hands: string; if_this: string; then_that: string }>('promise_plans', 'promise_id')),
         maybe(all<{ promise_id: string; report_id: string; kept: Kept; why: string }>('promise_answers', 'promise_id')),
         maybe(all<{ user_id: string; text: string; shared: boolean }>('ambitions', 'user_id')),
         maybe(all<{ report_id: string; closer: Kept }>('ambition_checks', 'report_id')),
+        maybe(all<{ user_id: string; slug: string; title: string; day: string }>('leetcode_solves', 'day', 'user_id', 'slug')),
+        maybe(all<{ user_id: string; username: string; synced_at: string | null }>('leetcode_accounts', 'user_id')),
       ]);
       if (!profiles.some((p) => p.id === uid)) return null;
 
@@ -95,8 +97,8 @@ export function server(db: SupabaseClient, uid: string) {
           day: r.day,
           to: Object.fromEntries(sent.filter((x) => x.report_id === r.id).map((x) => [x.circle_id, x.opens_on])),
         })),
-        notes: notes.map((n) => ({ id: n.id, reportId: n.report_id, text: n.text, bucket: n.bucket })),
-        todos: todos.map((t) => ({ id: t.id, text: t.text, set: dayKey(new Date(t.created_at)), doneIn: t.done_in ?? undefined })),
+        notes: notes.map((n) => ({ id: n.id, reportId: n.report_id, text: n.text, bucket: n.bucket, into: n.merged_into ?? undefined })),
+        todos: todos.map((t) => ({ id: t.id, text: t.text, set: dayKey(new Date(t.created_at)), doneIn: t.done_in ?? undefined, into: t.merged_into ?? undefined })),
         reactions: {},
         pledges: (promises ?? []).map((p) => {
           const plan = plans?.find((x) => x.promise_id === p.id);
@@ -116,6 +118,10 @@ export function server(db: SupabaseClient, uid: string) {
         ambitions: Object.fromEntries((ambitions ?? []).map((a) => [inn(a.user_id), { text: a.text, shared: a.shared }])),
         closer: Object.fromEntries((checks ?? []).map((c) => [c.report_id, c.closer])),
         noAmbition: !ambitions,
+        solves: (solves ?? []).map((x) => ({ by: inn(x.user_id), slug: x.slug, title: x.title, day: x.day })),
+        leetcode: accounts?.[0] && { username: accounts[0].username, synced: accounts[0].synced_at ?? undefined },
+        noLeetcode: !solves,
+        noTidy: [...notes, ...todos].some((x) => x.merged_into === undefined),
         ready: {},
       };
       for (const r of reactions) ((s.reactions[`${r.report_id}@${r.circle_id}`] ??= {})[r.kind] ??= []).push(inn(r.user_id));
@@ -140,7 +146,25 @@ export function server(db: SupabaseClient, uid: string) {
         // Circles have changed since this was saved: let the database know when it closes now.
         if (saved.has(cur.id) && openReport(next).day !== cur.day) await rpc('send_report', { r: cur.id, to_circles: [] });
       }
+      // Solves alone make a report. It has to exist for a circle to see them.
+      const open = openReport(next);
+      if (!saved.has(open.id) && solvedIn(next, open.id).length) {
+        const id = await keep(open);
+        next = { ...next, reports: next.reports.map((r) => (r.id === open.id ? { ...r, id } : r)) };
+      }
       return next;
+    },
+
+    setLeetcode: (name: string) => rpc('set_leetcode', { name, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+    /** The database asks LeetCode, and the answer takes a moment to arrive. */
+    async syncLeetcode(wait = 1500): Promise<'done' | 'failed' | 'waiting'> {
+      await rpc('sync_leetcode', {});
+      for (let i = 0; i < 8; i++) {
+        await new Promise((r) => setTimeout(r, wait));
+        const said = await rpc<'done' | 'failed' | 'waiting'>('collect_leetcode', {});
+        if (said !== 'waiting') return said;
+      }
+      return 'waiting';
     },
 
     async createProfile(name: string, handle: string) {
@@ -155,6 +179,8 @@ export function server(db: SupabaseClient, uid: string) {
       await ok(db.from('notes').insert(notes.map(({ id, text, bucket }) => ({ id, report_id, text, bucket }))));
     },
     moveNote: (id: string, bucket: Bucket) => ok(db.from('notes').update({ bucket }).eq('id', id)),
+    tidy: (id: string, r: string, m: Merge) => rpc('tidy_notes', { n: id, r, words: m.text, from_notes: m.notes, from_todos: m.todos }),
+    /** Removing a tidied note brings back what it was made of. */
     removeNote: (id: string) => ok(db.from('notes').delete().eq('id', id)),
 
     setAmbition: (text: string, shared: boolean) => rpc('set_ambition', { words: text, show_circles: shared }),

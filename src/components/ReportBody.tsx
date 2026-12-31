@@ -1,14 +1,15 @@
 import { Check } from 'lucide-react';
 import { KEPT, SECTIONS } from '../lib/message';
-import { answerIn, doneIn, isEmpty, notesOf, pledgeOf, useStore, type Report } from '../lib/store';
+import { answerIn, doneShown, isEmpty, notesOf, pledgeOf, solvedIn, useStore, type Report } from '../lib/store';
 
 /** A finished report, read-only. */
 export function ReportBody({ report }: { report: Report }) {
   const s = useStore();
   const notes = notesOf(s, report.id);
-  const done = doneIn(s, report.id);
+  const done = doneShown(s, report.id);
   const answered = answerIn(s, report.id);
   const next = pledgeOf(s, report.id);
+  const solved = solvedIn(s, report.id);
   return (
     <div className="report">
       {answered?.answer && (
@@ -42,6 +43,16 @@ export function ReportBody({ report }: { report: Report }) {
           </div>
         );
       })}
+      {solved.length > 0 && (
+        <div className="part">
+          <h3>LeetCode: {solved.length} solved</h3>
+          <ul>
+            {solved.map((x) => (
+              <li key={x.slug}>{x.title}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {next && (
         <div className="next-word">
           <p className="quiet">Promise for next time</p>

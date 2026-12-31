@@ -1,47 +1,41 @@
-import type { Advice, Analysis, Check, Step } from './ai-types.ts';
+import type { Advice } from './ai-types.ts';
 import { history } from './history.ts';
 import { duePledge, ME, type State } from './store.ts';
 
 export type Agent = 'analyser' | 'recommender' | 'reviewer';
-const WAIT = 30_000;
-type Ask = <T>(body: object, wait: number) => Promise<T>;
+/** One line of the agents' answer. */
+type Line = { step: Agent } | { advice: Advice } | { error: string; status: number };
 
-/**
- * The agents, as a small graph:
- *
- *   analyser → recommender → reviewer → done
- *                  ↑             |
- *                  └─ all refused ┘   (once)
- *
- * What each of them is told to do is in api/ai.ts. Every step is its own request, so nobody waits in the dark.
- */
-export async function runAgents(call: Ask, s: State, suggested: string[], onStep: (a: Agent) => void): Promise<Advice> {
+/** Everything the agents get to see: my own reports, promise, to-dos and ambition. */
+export function facts(s: State, suggested: string[]) {
   const due = duePledge(s);
-  const reports = history(s);
-  const facts = {
+  return {
+    reports: history(s),
     ambition: s.ambitions[ME]?.text,
     promise: due && !due.answer ? { text: due.text, plan: due.plan && `If ${due.plan.when}, ${due.plan.then}` } : undefined,
     todos: s.todos.filter((t) => !t.doneIn).slice(0, 20).map((t) => t.text),
+    suggested,
   };
+}
 
-  onStep('analyser');
-  const analysis = await call<Analysis>({ task: 'analyse', ...facts, reports }, WAIT);
-
-  // The other two get the analysis and the latest reports. That is all they need, and it saves the free limit.
-  const latest = { ...facts, reports: reports.slice(-2) };
-  const dropped: Advice['dropped'] = [];
-  for (let round = 0; round < 2; round++) {
-    onStep('recommender');
-    const steps = await call<Step[]>({ task: 'recommend', ...latest, analysis, suggested, rejected: dropped.length ? dropped : undefined }, WAIT);
-    onStep('reviewer');
-    const checks = await call<Check[]>({ task: 'review', ...latest, steps }, WAIT).catch((e) => {
-      console.warn('Not reviewed', e);
-      return null;
-    });
-    if (!checks) return { ...analysis, steps, dropped, reviewed: false };
-    dropped.push(...steps.flatMap((x, i) => (checks[i].keep ? [] : [{ ...x, problem: checks[i].problem }])));
-    const good = steps.filter((_, i) => checks[i].keep);
-    if (good.length) return { ...analysis, steps: good, dropped, reviewed: true };
+/**
+ * Runs the agents, a LangGraph graph in Python (agents/graph.py). They answer with one JSON object per line:
+ * which agent is at work, and in the end what they found.
+ */
+export async function runAgents(send: (body: object) => Promise<Response>, s: State, suggested: string[], onStep: (a: Agent) => void): Promise<Advice> {
+  const reader = (await send(facts(s, suggested))).body!.getReader();
+  const decoder = new TextDecoder();
+  let rest = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) throw new Error('The agents stopped halfway');
+    const lines = (rest + decoder.decode(value, { stream: true })).split('\n');
+    rest = lines.pop()!;
+    for (const l of lines) {
+      const line = JSON.parse(l) as Line;
+      if ('advice' in line) return line.advice;
+      if ('error' in line) throw Object.assign(new Error(line.error), { status: line.status });
+      onStep(line.step);
+    }
   }
-  return { ...analysis, steps: [], dropped, reviewed: true };
 }

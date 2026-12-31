@@ -1,15 +1,12 @@
 import { useRef, useState } from 'react';
-import { Ambition } from '../components/Ambition';
-import { Coach } from '../components/Coach';
+import { useLocation } from 'react-router-dom';
 import { Draft } from '../components/Draft';
 import { Late } from '../components/Late';
 import { PledgeTray } from '../components/Pledge';
 import { Share } from '../components/Share';
-import { Todos } from '../components/Todos';
-import { Trend } from '../components/Trend';
 import { shortDate } from '../lib/dates';
 import { SECTIONS } from '../lib/message';
-import { actions, doneIn, notesOf, openReport, pastReports, unsentReports, useStore } from '../lib/store';
+import { actions, doneShown, notesOf, openReport, pastReports, unsentReports, useStore } from '../lib/store';
 import { aiSort } from '../lib/ai';
 import { auth, canSignIn, useAccount } from '../lib/session';
 import { toast } from '../lib/toast';
@@ -18,6 +15,8 @@ function Capture({ onAdded }: { onAdded: (ids: string[]) => void }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
+  // Sent here from Progress to answer its question.
+  const write = useLocation().state?.write === true;
 
   const signedIn = !!useAccount();
   const [busy, setBusy] = useState(false);
@@ -55,6 +54,7 @@ function Capture({ onAdded }: { onAdded: (ids: string[]) => void }) {
       <textarea
         ref={field}
         rows={4}
+        autoFocus={write}
         value={text}
         readOnly={busy}
         aria-label="What happened?"
@@ -80,15 +80,16 @@ function Capture({ onAdded }: { onAdded: (ids: string[]) => void }) {
   );
 }
 
+/** One job: write what happened, see it sorted, send it. Looking back lives on Progress. */
 export default function Dashboard() {
   const s = useStore();
   const [fresh, setFresh] = useState<string[]>([]);
   const report = openReport(s);
   const past = pastReports(s);
+  const late = unsentReports(s)[0];
 
   return (
     <>
-      <Ambition />
       <div className="hero">
         <div className="hero-write">
           <h1 className="title">
@@ -103,16 +104,9 @@ export default function Dashboard() {
         <Share report={report} />
       </div>
 
-      {unsentReports(s).map((r) => (
-        <Late key={r.id} report={r} />
-      ))}
+      {late && <Late key={late.id} report={late} />}
 
-      <Draft notes={notesOf(s, report.id)} done={doneIn(s, report.id)} fresh={fresh} />
-      <Coach />
-      <div className="pair">
-        <Trend reports={past} />
-        <Todos reportId={report.id} />
-      </div>
+      <Draft report={report} notes={notesOf(s, report.id)} done={doneShown(s, report.id)} fresh={fresh} />
 
       {s.sample && (
         <p className="foot">

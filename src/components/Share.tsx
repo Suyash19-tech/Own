@@ -2,30 +2,30 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Orb } from '../scene/Orb';
 import { countdown, daysBetween, longDate, shortDate } from '../lib/dates';
-import { actions, isEmpty, isSent, myCircles, notesOf, shareDay, stepsLeft, today, useStore, wins, type Report } from '../lib/store';
+import { actions, isEmpty, isSent, myCircles, shareDay, stepsLeft, today, useStore, wins, writtenIn, type Report } from '../lib/store';
 import type { Bucket } from '../lib/sort';
+import { useCanTidy } from '../lib/tidy';
 import { toast } from '../lib/toast';
+import { Dialog } from './Dialog';
 import { PickCircles } from './PickCircles';
 import { PledgeDialog } from './Pledge';
+import { TidyDialog } from './Tidy';
 
 const R = 49;
 const LEN = 2 * Math.PI * R;
 
-const PARTS: [Bucket, string][] = [
-  ['well', 'went well'],
-  ['wrong', 'went wrong'],
-  ['improve', 'to improve'],
-];
-
 export function Share({ report }: { report: Report }) {
   const s = useStore();
   const navigate = useNavigate();
+  const [picking, setPicking] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   /** what is asked first, held on to because answering changes what is left */
   const [closing, setClosing] = useState<ReturnType<typeof stepsLeft>>(null);
+  const canTidy = useCanTidy(report);
+  const [tidying, setTidying] = useState(false);
   const now = today();
   const circles = myCircles(s);
-  const notes = notesOf(s, report.id);
+  const notes = writtenIn(s, report.id);
   const sent = isSent(report);
   const count = (b: Bucket) => notes.filter((n) => n.bucket === b).length;
   const left = Math.max(0, daysBetween(now, report.day));
@@ -36,11 +36,18 @@ export function Share({ report }: { report: Report }) {
   const going = circles.filter((c) => picked.includes(c.id));
   const days = [...new Set(going.map((c) => shareDay(c, earliest)))];
   const when = days.length === 1 ? (days[0] === now ? 'now' : `on ${shortDate(days[0])}`) : '';
-  const total = PARTS.reduce((n, [b]) => n + (b === 'well' ? wins(s, report.id) : count(b)), 0);
 
-  const share = () => {
+  const pick = () => {
     if (isEmpty(s, report.id)) return toast('Add a note or tick off a to-do first.');
-    if (!picked.length) return toast('Pick at least one circle.');
+    setChosen(Object.keys(report.to));
+    setPicking(true);
+  };
+  const share = () => {
+    setPicking(false);
+    if (!picked.length) {
+      actions.send(report.id, []);
+      return toast('Taken back. Only you can see it.');
+    }
     // The promise is answered, and the next one made, before the report goes out.
     const first = stepsLeft(s);
     if (first) return setClosing(first);
@@ -59,7 +66,6 @@ export function Share({ report }: { report: Report }) {
 
   return (
     <section className="share" aria-labelledby="share-h">
-      <div className="orb-side">
       <div className="orb-wrap">
         <Orb well={wins(s, report.id)} wrong={count('wrong')} improve={count('improve')} />
         <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -67,67 +73,73 @@ export function Share({ report }: { report: Report }) {
           <circle cx="50" cy="50" r={R} strokeDasharray={`${LEN * passed} ${LEN}`} />
         </svg>
       </div>
-      {total ? (
-        <ul className="orb-key">
-          {PARTS.map(([b, label]) => (
-            <li key={b} data-orb={b}>
-              {b === 'well' ? wins(s, report.id) : count(b)} {label}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="orb-key">This is your report. It takes its colours from what you write.</p>
-      )}
-      </div>
 
       <div className="share-body">
-        <h2 id="share-h">{longDate(report.day)}</h2>
+        <h2 id="share-h">{sent ? 'Sent' : `${circles.length ? 'Share day' : 'Closes'} ${countdown(now, report.day)}`}</h2>
+        <p className="share-when">
+          {sent
+            ? `Opens in ${circles.filter((c) => report.to[c.id]).map((c) => `${c.name} on ${shortDate(report.to[c.id])}`).join(', ')}. You can keep adding until then.`
+            : circles.length
+              ? longDate(report.day)
+              : 'Only you can see this report.'}
+        </p>
         {!circles.length ? (
-          <>
-            <p className="share-when">This report closes {countdown(now, report.day)}.
-              <br />
-              Only you can see it.</p>
-            <Link to="/circles?new" className="btn btn-light">
-              Make a circle
-            </Link>
-          </>
+          <Link to="/circles?new" className="btn btn-light">
+            Make a circle
+          </Link>
         ) : sent ? (
-          <>
-            <p className="share-when">Sent. They can read it {countdown(now, report.day)}, so keep adding until then.</p>
-            <ul className="going">
-              {circles
-                .filter((c) => report.to[c.id])
-                .map((c) => (
-                  <li key={c.id}>
-                    {c.name} <small>{shortDate(report.to[c.id])}</small>
-                  </li>
-                ))}
-            </ul>
-            <button
-              className="link"
-              onClick={() => {
-                setChosen(Object.keys(report.to));
-                actions.send(report.id, []);
-              }}
-            >
-              Take it back or change who reads it
-            </button>
-          </>
+          <button className="link" onClick={pick}>
+            Change who reads it
+          </button>
         ) : (
-          <>
-            <p className="share-when">Who should read this report?</p>
-            <PickCircles picked={picked} onChange={setChosen} earliest={earliest} now={now} />
-            <button className="btn btn-light" onClick={share}>
-              Send {when}
-            </button>
-            {going.length > 0 && when !== 'now' && (
-              <p className="share-note">
-                {when ? `${going.map((c) => c.name).join(' and ')} can read it ${when}.` : 'Each circle can read it on its own day.'} Until then you can keep adding, or take it back.
-              </p>
-            )}
-          </>
+          <button className="btn btn-light" onClick={pick}>
+            Send report
+          </button>
         )}
       </div>
+      {picking && (
+        <Dialog title="Who should read this report?" onClose={() => setPicking(false)}>
+          <PickCircles picked={picked} onChange={setChosen} earliest={earliest} now={now} />
+          <p className="help">
+            {going.length > 0 && when !== 'now'
+              ? `${when ? `It opens ${when}.` : 'It opens in each circle on its own day.'} Until then you can keep adding, or take it back.`
+              : when === 'now'
+                ? 'It opens right away.'
+                : 'Pick one or more circles.'}
+          </p>
+          {canTidy && (
+            <p className="help">
+              Some of your notes may belong together.{' '}
+              <button
+                className="link"
+                onClick={() => {
+                  setPicking(false);
+                  setTidying(true);
+                }}
+              >
+                Tidy up first
+              </button>
+            </p>
+          )}
+          <div className="dialog-foot">
+            <button className="link" onClick={() => setPicking(false)}>
+              Cancel
+            </button>
+            <button className="btn" disabled={!picked.length && !sent} onClick={share}>
+              {!sent ? `Send ${when}` : picked.length ? 'Save' : 'Take it back'}
+            </button>
+          </div>
+        </Dialog>
+      )}
+      {tidying && (
+        <TidyDialog
+          report={report}
+          onClose={() => {
+            setTidying(false);
+            setPicking(true);
+          }}
+        />
+      )}
       {closing && <PledgeDialog slot={{ home: report.id, atOnce: false }} start={closing} onClose={() => setClosing(null)} onDone={send} />}
     </section>
   );

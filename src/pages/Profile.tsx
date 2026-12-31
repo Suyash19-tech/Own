@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Copy, LogOut } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
+import { LeetcodeAccount } from '../components/Leetcode';
 import { auth, canSignIn, useAccount, usePhase } from '../lib/session';
 import { actions, ME, person, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
@@ -193,6 +194,7 @@ export default function Profile() {
             )}
           </section>
         )}
+        {signedIn && <LeetcodeAccount />}
       </div>
     </>
   );

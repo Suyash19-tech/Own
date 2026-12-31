@@ -1,9 +1,14 @@
 import type { Bucket } from './sort.ts';
 
-/** What passes between the app and api/ai.ts. */
+/** What passes between the app, api/ai.ts and the agents (agents/graph.py). */
 export interface Sorted {
   text: string;
   bucket: Bucket;
+}
+/** Notes that can be read as one: their places in the list that was sent, counted from 1, and the words for it. */
+export interface Tidier {
+  numbers: number[];
+  text: string;
 }
 /** Ways around an obstacle, and the earlier reports the same one shows up in. */
 export interface Ideas {
@@ -38,4 +43,6 @@ export interface Advice extends Analysis {
   /** what the reviewer threw out, and why */
   dropped: (Step & { problem: string })[];
   reviewed: boolean;
+  /** what became of each earlier suggestion the agents remembered. Missing in advice from before they had a memory */
+  before?: ('done' | 'on their list' | 'just suggested' | 'not taken up')[];
 }

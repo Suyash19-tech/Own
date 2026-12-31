@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { shortDate } from '../lib/dates';
-import { notesOf, useStore, wins, type Report } from '../lib/store';
+import { useStore, wins, writtenIn, type Report } from '../lib/store';
 
 const HALF = 82;
 const PAD = 14;
@@ -31,7 +31,7 @@ export function Trend({ reports }: { reports: Report[] }) {
     .slice(0, 8)
     .reverse()
     .map(({ id, day }) => {
-      const notes = notesOf(s, id);
+      const notes = writtenIn(s, id);
       return { id, day, well: wins(s, id), wrong: notes.filter((n) => n.bucket === 'wrong').length };
     });
   const max = Math.max(1, ...data.flatMap((d) => [d.well, d.wrong]));

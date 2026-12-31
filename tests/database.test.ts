@@ -182,3 +182,46 @@ test('a promise is read with its report, the answer with the next one, and the p
   assert.equal((await answers(ben)).length, 0);
   assert.deepEqual([(await answers(cat)).length, (await promises(cat)).length], [1, 1], 'an answer comes with its promise');
 });
+
+test('what the agents suggested is only ever seen by the person it was for', async () => {
+  await as(ana, "insert into suggestions (text, why) values ('Walk ten minutes', 'x')");
+  assert.equal((await as(ana, 'select * from suggestions')).length, 1);
+  assert.equal((await as(ben, 'select * from suggestions')).length, 0);
+  await assert.rejects(as(null, 'select * from suggestions'), /permission denied/);
+  await assert.rejects(as(ben, "insert into suggestions (user_id, text) values ($1, 'x')", [ana]), /permission denied/);
+  await assert.rejects(as(ana, "update suggestions set text = 'y'"), /permission denied/);
+  await assert.rejects(as(ana, "insert into suggestions (text) values (' ')"), /check constraint/);
+});
+
+test('friends read the tidied note, and never what it was made of', async () => {
+  const c = await circle(ana, 'Tidy', 1, ben);
+  const r = await report(ana, 'missed gym');
+  const first = await one(ana, "select id from notes where report_id = $1", [r]);
+  const second = await one(ana, "insert into notes (id, report_id, text, bucket) values (gen_random_uuid(), $1, 'missed gym again', 'wrong') returning id", [r]);
+  const win = await one(ana, "insert into notes (id, report_id, text, bucket) values (gen_random_uuid(), $1, 'did the course', 'well') returning id", [r]);
+  const todo = await one(ana, "insert into todos (id, text, done_in) values (gen_random_uuid(), 'build one thing', $1) returning id", [r]);
+  const tidy = (who: string, n: string, words: string, notes: string[], todos: string[] = []) => as(who, 'select tidy_notes($1, $2, $3, $4, $5)', [n, r, words, notes, todos]);
+  const [a, b, d] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+
+  await assert.rejects(tidy(ben, a, 'x', [first]), /Not your report/);
+  await assert.rejects(tidy(ana, a, 'x', [first, win]), /different parts/);
+  await assert.rejects(tidy(ana, a, 'x', []), /have changed/);
+  await assert.rejects(as(ana, 'update notes set merged_into = $1 where id = $2', [win, first]), /permission denied/);
+
+  await tidy(ana, a, 'missed gym twice', [first, second]);
+  await tidy(ana, b, 'did the course and built one thing', [win], [todo]);
+  await assert.rejects(tidy(ana, d, 'x', [first]), /have changed/, 'it is behind another one already');
+  await as(ana, 'select send_report($1, $2)', [r, [c]]);
+  await pass(1);
+  const seen = async (who: string) => [
+    ...(await as<{ text: string }>(who, 'select text from notes where report_id = $1 order by text', [r])),
+    ...(await as<{ text: string }>(who, 'select text from todos where done_in = $1', [r])),
+  ].map((x) => x.text);
+  assert.deepEqual(await seen(ben), ['did the course and built one thing', 'missed gym twice']);
+  assert.equal((await seen(ana)).length, 6, 'nothing I wrote is gone');
+
+  await as(ana, 'update todos set done_in = null where id = $1', [todo]);
+  assert.deepEqual(await seen(ben), ['did the course', 'missed gym twice'], 'no longer done, so no longer said');
+  await as(ana, 'delete from notes where id = $1', [a]);
+  assert.deepEqual(await seen(ben), ['did the course', 'missed gym', 'missed gym again']);
+});

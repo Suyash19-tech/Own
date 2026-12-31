@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { runAgents, type Agent } from '../lib/agents';
-import { ask, keepAdvice, lastAdvice, type Kept } from '../lib/ai';
+import { askCoach, keepAdvice, lastAdvice, type Kept } from '../lib/ai';
 import { history } from '../lib/history';
 import { useAccount } from '../lib/session';
 import { actions, ME, useStore } from '../lib/store';
@@ -28,6 +29,7 @@ export function Coach() {
 
 function Look({ uid }: { uid: string }) {
   const s = useStore();
+  const navigate = useNavigate();
   const [advice, setAdvice] = useState<Kept | null>(() => lastAdvice(uid));
   const [step, setStep] = useState<Agent | null>(null);
   const [error, setError] = useState('');
@@ -51,7 +53,7 @@ function Look({ uid }: { uid: string }) {
       const now = latest.current;
       const read = JSON.stringify([now.ambitions[ME]?.text, history(now)]);
       const before = kept.current?.suggested ?? [];
-      const said = await runAgents(ask, now, before, setStep);
+      const said = await runAgents(askCoach, now, before, setStep);
       const next: Kept = { ...said, uid, about: read, at: Date.now(), suggested: [...before, ...said.steps.map((x) => x.do)].slice(-12) };
       setAdvice(next);
       keepAdvice(next);
@@ -105,29 +107,18 @@ function Look({ uid }: { uid: string }) {
       {advice && !busy && (
         <div className="found">
           <div>
-            <h3>Analyser</h3>
             <p className="noticed">{advice.headline}</p>
-            {advice.patterns.length > 0 && (
-              <ul className="patterns">
-                {advice.patterns.map((p) => (
-                  <li key={p.text}>
-                    {p.text} <small>{p.days.join(', ')}</small>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {advice.ambition && <p>{advice.ambition}</p>}
             {advice.question && (
               <div className="asks">
                 <p>{advice.question}</p>
-                <button className="link" onClick={() => document.querySelector<HTMLTextAreaElement>('.capture textarea')?.focus()}>
+                <button className="link" onClick={() => navigate('/', { state: { write: true } })}>
                   Answer in your notes
                 </button>
               </div>
             )}
           </div>
           <div>
-            <h3>Recommender</h3>
+            <h3>What to do next</h3>
             {advice.steps.length ? (
               <ul className="steps">
                 {advice.steps.map((x) => {
@@ -159,7 +150,25 @@ function Look({ uid }: { uid: string }) {
             ) : (
               <p className="quiet">Nothing good enough yet. Answer the question, and it can do better.</p>
             )}
-            <h3>Reviewer</h3>
+          </div>
+          <details className="more">
+            <summary>How it got there</summary>
+            {advice.patterns.length > 0 && (
+              <ul className="patterns">
+                {advice.patterns.map((p) => (
+                  <li key={p.text}>
+                    {p.text} <small>{p.days.join(', ')}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {advice.ambition && <p>{advice.ambition}</p>}
+            {!!advice.before?.length && (
+              <p className="quiet">
+                It remembered {advice.before.length} earlier {advice.before.length === 1 ? 'suggestion' : 'suggestions'}. You did {advice.before.filter((x) => x === 'done').length}.
+              </p>
+            )}
+            <h3>Left out</h3>
             {!advice.reviewed ? (
               <p className="quiet">Could not check these this time.</p>
             ) : out ? (
@@ -173,7 +182,7 @@ function Look({ uid }: { uid: string }) {
             ) : (
               <p className="quiet">Checked each of these. None had to go.</p>
             )}
-          </div>
+          </details>
         </div>
       )}
     </section>

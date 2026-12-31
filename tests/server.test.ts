@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
 import { addDays } from '../src/lib/dates.ts';
+import { history } from '../src/lib/history.ts';
 import { server, type Server } from '../src/lib/server.ts';
-import { answerIn, blank, circleDays, circleReports, duePledge, myInvites, notesOf, openReport, pastReports, pledgeOf, readyCount, risingIds, shareDay, today, type State } from '../src/lib/store.ts';
+import { answerIn, blank, circleDays, circleReports, duePledge, myInvites, notesOf, openReport, pastReports, pledgeOf, readyCount, risingIds, shareDay, tidied, today, untidied, wins, writtenIn, type State } from '../src/lib/store.ts';
 import { localServer, migrations } from './local-server.ts';
 
 let host: Awaited<ReturnType<typeof localServer>>;
@@ -185,5 +186,45 @@ test('the app still opens while the database has no promises yet', async () => {
   await me.createProfile('Fay', 'fay');
   const s = await see(me);
   assert.deepEqual([s.pledges, s.noPledges], [[], true]);
+  old.close();
+});
+
+test('tidying up is kept, can be done again, and goes back to the first words', async () => {
+  const kim = await join('kim');
+  await kim.createProfile('Kim', 'kim');
+  const [a, b, c] = risingIds(3);
+  const r = openReport(await see(kim));
+  await kim.addNotes(r, [note('swam', 'well', a), note('did SQL', 'well', b), note('did SQL again', 'well', c)]);
+  const start = await see(kim);
+  const shown = (s: State) => notesOf(s, r.id).map((n) => n.text);
+  const [x, y] = [crypto.randomUUID(), crypto.randomUUID()];
+  const one = { notes: [a, b], todos: [], bucket: 'well' as const, text: 'swam and did SQL' };
+  const two = { notes: [x, c], todos: [], bucket: 'well' as const, text: 'swam, did SQL twice' };
+
+  await kim.tidy(x, r.id, one);
+  let s = await see(kim);
+  assert.deepEqual(shown(s), ['swam and did SQL', 'did SQL again'], 'it stands where the first one stood');
+  assert.deepEqual(shown(tidied(start, r.id, x, one)), shown(s), 'the app shows the same before it is saved');
+  await kim.tidy(y, r.id, two);
+  assert.deepEqual(shown(tidied(s, r.id, y, two)), ['swam, did SQL twice']);
+  s = await see(kim);
+  assert.deepEqual(shown(s), ['swam, did SQL twice']);
+  assert.deepEqual(writtenIn(s, r.id).map((n) => n.text), ['swam', 'did SQL', 'did SQL again']);
+  assert.deepEqual([wins(s, r.id), history(s)[0].well.length, s.noTidy], [3, 3, false], 'no win is lost, and the agents read the first words');
+
+  await kim.removeNote(y);
+  assert.deepEqual(shown(await see(kim)), ['swam', 'did SQL', 'did SQL again']);
+  assert.deepEqual(shown(untidied(s, y)), ['swam', 'did SQL', 'did SQL again']);
+});
+
+test('without 0006 everything works but tidying', async () => {
+  const old = await localServer(0, migrations().slice(0, 5));
+  const db = createClient(old.url, 'test', { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data } = await db.auth.signUp({ email: 'z@example.test', password: crypto.randomUUID() });
+  const me = server(db, data.user!.id);
+  await me.createProfile('Lea', 'lea');
+  await me.addNotes(openReport(await see(me)), [note('ran')]);
+  const s = await see(me);
+  assert.deepEqual([s.noTidy, notesOf(s, openReport(s).id).length], [true, 1]);
   old.close();
 });
