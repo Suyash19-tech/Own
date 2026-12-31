@@ -35,9 +35,11 @@ Your words land in the right column, unchanged. On **Progress**, next to how you
 
 - the **Analyser** finds what is true in your reports, and only calls something a pattern if it is in at least two of them,
 - the **Recommender** suggests small next steps, which go to your to-do list with one tap,
-- the **Reviewer**, a different model, throws out the weak ones and says why.
+- the **Reviewer**, a different model, checks that your reports really say what the Analyser claims, then throws out the weak steps and says why.
 
 ![The sorted report, with the analyser, the recommender and the reviewer](docs/screenshots/agents.jpg)
+
+When several notes are about the same thing, **Tidy up** offers to read them as one, before and after side by side. You choose for each. It never adds up numbers, your own notes are kept, and one tap brings them back.
 
 ### 4. Promise one thing, and plan for what gets in the way
 
@@ -71,12 +73,13 @@ The next report starts with last time's promise. Yes, partly or no, and why. The
 
 ## Run it
 
-You need Node 22.18 or newer, a free [Supabase](https://supabase.com) project and a free [Groq](https://console.groq.com/keys) key.
+You need Node 22.18 or newer, Python 3.11 or newer, a free [Supabase](https://supabase.com) project and a free [Groq](https://console.groq.com/keys) key.
 
 ```bash
 git clone https://github.com/Suyash19-tech/Own.git
 cd Own
 npm install
+npm run agents:setup
 cp .env.example .env.local
 ```
 
@@ -89,7 +92,9 @@ To look around without any of that, skip the setup and run `npm run dev`. Withou
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Starts the app |
+| `npm run dev` | Starts the app, and the Python agents with it |
+| `npm run agents:setup` | Installs the Python agents into `.venv`. Once is enough |
+| `npm run agents:test` | Tests the agents with made-up answers, without a key |
 | `npm test` | Runs the tests, including the database rules, on a local Postgres. Your real project is not touched |
 | `npm run build` | Checks the types and builds the app |
 | `npm run lint` | Lints the code |
@@ -98,15 +103,17 @@ To look around without any of that, skip the setup and run `npm run dev`. Withou
 
 - **App:** React 19, TypeScript, Vite, Tailwind CSS, and three.js for the entrance.
 - **Data:** Supabase. Row level security in Postgres decides who can read what, so a report cannot be read before its share day or by a circle it was not sent to.
-- **AI:** open models on Groq, called only from [`api/ai.ts`](api/ai.ts), so the key never reaches the browser. If one model fails, another takes over, and if none answers, word rules still sort the notes.
-- **The agents:** a small graph in [`src/lib/agents.ts`](src/lib/agents.ts). If the reviewer refuses every suggestion, the recommender hears why and tries once more.
+- **AI:** open models on Groq, called only from the server ([`api/ai.ts`](api/ai.ts) and [`agents/llm.py`](agents/llm.py)), so the key never reaches the browser. If one model fails, another takes over, and if none answers, word rules still sort the notes.
+- **The agents:** a [LangGraph](https://github.com/langchain-ai/langgraph) graph in Python, in [`agents/graph.py`](agents/graph.py), behind a small FastAPI server. They remember what they suggested, and see from your to-do list what you did with it ([`agents/memory.py`](agents/memory.py)). What each agent is told is in [`agents/prompts.py`](agents/prompts.py). If the reviewer finds the main finding untrue, the analyser looks again, and if it refuses every suggestion, the recommender does, each once. `python -m agents.evals.reviewer` scores the reviewer on labelled examples.
 
 ## Privacy
 
 - A report is seen only by the circles you pick, and only from their share day.
+- After tidying up, your circles see the tidied line. The notes behind it stay visible only to you.
+- What the agents suggested to you is kept in your Supabase project, and only you can read it.
 - Your plan, what gets in your way, and whether a report brought you closer to your ambition are never shown to anyone else.
 - Search shows a name, an ID and a colour, never an email address.
-- For the AI, your own notes, promises, to-dos and ambition are sent to Groq. Your friends' reports are not.
+- For the AI, your own notes, promises, to-dos, ambition and earlier suggestions are sent to Groq. Your friends' reports are not.
 
 ## Where it stands
 

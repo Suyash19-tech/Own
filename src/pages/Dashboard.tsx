@@ -6,7 +6,7 @@ import { PledgeTray } from '../components/Pledge';
 import { Share } from '../components/Share';
 import { shortDate } from '../lib/dates';
 import { SECTIONS } from '../lib/message';
-import { actions, doneIn, notesOf, openReport, pastReports, unsentReports, useStore } from '../lib/store';
+import { actions, doneShown, notesOf, openReport, pastReports, unsentReports, useStore } from '../lib/store';
 import { aiSort } from '../lib/ai';
 import { auth, canSignIn, useAccount } from '../lib/session';
 import { toast } from '../lib/toast';
@@ -106,7 +106,7 @@ export default function Dashboard() {
 
       {late && <Late key={late.id} report={late} />}
 
-      <Draft notes={notesOf(s, report.id)} done={doneIn(s, report.id)} fresh={fresh} />
+      <Draft report={report} notes={notesOf(s, report.id)} done={doneShown(s, report.id)} fresh={fresh} />
 
       {s.sample && (
         <p className="foot">

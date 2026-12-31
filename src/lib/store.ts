@@ -50,6 +50,8 @@ export interface Note {
   reportId: string;
   text: string;
   bucket: Bucket;
+  /** the tidied note that is shown in its place. Only I ever get to see these */
+  into?: string;
 }
 
 export interface Todo {
@@ -59,6 +61,8 @@ export interface Todo {
   set?: string;
   /** the report it was ticked off in */
   doneIn?: string;
+  /** the tidied note that is shown in its place */
+  into?: string;
 }
 
 export type Kept = 'yes' | 'partly' | 'no';
@@ -126,6 +130,8 @@ export interface State {
   leetcode?: { username: string; synced?: string };
   /** 0004_leetcode.sql has not been run */
   noLeetcode?: boolean;
+  /** 0006_tidy.sql has not been run */
+  noTidy?: boolean;
   /** circle id → how many are ready for its next share day. Only the server knows, as waiting reports are hidden. */
   ready?: Record<string, number>;
 }
@@ -152,10 +158,20 @@ export function shareDay(c: Pick<Circle, 'nextShare' | 'every'>, from: string): 
   return d;
 }
 
-export const notesOf = (s: State, reportId: string) => s.notes.filter((n) => n.reportId === reportId);
+/** The notes a report shows. */
+export const notesOf = (s: State, reportId: string) => s.notes.filter((n) => n.reportId === reportId && !n.into);
+/** What a tidied note was made of. Nothing for any other note. */
+export const madeOf = (s: State, noteId: string) => ({ notes: s.notes.filter((n) => n.into === noteId), todos: s.todos.filter((t) => t.into === noteId) });
+/** The notes as they were first written, whatever was tidied since. For counting, and for the agents. */
+export function writtenIn(s: State, reportId: string): Note[] {
+  const tidied = new Set([...s.notes, ...s.todos].map((x) => x.into));
+  return s.notes.filter((n) => n.reportId === reportId && !tidied.has(n.id));
+}
 export const doneIn = (s: State, reportId: string) => s.todos.filter((t) => t.doneIn === reportId);
-/** Good notes, plus everything I said I would do and did. */
-export const wins = (s: State, reportId: string) => notesOf(s, reportId).filter((n) => n.bucket === 'well').length + doneIn(s, reportId).length;
+/** The ticked to-dos a report shows. */
+export const doneShown = (s: State, reportId: string) => doneIn(s, reportId).filter((t) => !t.into);
+/** Good notes, plus everything I said I would do and did. Tidying up does not make them fewer. */
+export const wins = (s: State, reportId: string) => writtenIn(s, reportId).filter((n) => n.bucket === 'well').length + doneIn(s, reportId).length;
 /** The promise a report makes for the next one, or the one that began in it. */
 export const pledgeOf = (s: State, reportId: string, atOnce = false) => s.pledges.find((p) => p.madeIn === reportId && !!p.atOnce === atOnce);
 /** The promise answered in a report. */
@@ -243,6 +259,29 @@ export function search(s: State, text: string): Person[] {
 
 /** Notes written together can get the very same timestamp. Rising ids keep them in the order they were written. */
 export const risingIds = (n: number) => Array.from({ length: n }, () => crypto.randomUUID() as string).sort();
+
+/** Notes and ticked to-dos to be read as one. */
+export interface Merge {
+  notes: string[];
+  todos: string[];
+  bucket: Bucket;
+  text: string;
+}
+/** Puts one note in place of others, which stay behind it. Tidying a tidied note takes along what that was made of. */
+export function tidied(s: State, reportId: string, id: string, m: Merge): State {
+  const old = m.notes.filter((n) => [...s.notes, ...s.todos].some((x) => x.into === n));
+  const at = s.notes.findIndex((n) => m.notes.includes(n.id));
+  const goes = (x: { id: string; into?: string }, ids: string[]) => ids.includes(x.id) || (!!x.into && old.includes(x.into));
+  const notes = s.notes.map((n) => (goes(n, m.notes) ? { ...n, into: id } : n));
+  notes.splice(at < 0 ? notes.length : at, 0, { id, reportId, text: m.text, bucket: m.bucket });
+  return { ...s, notes: notes.filter((n) => !old.includes(n.id)), todos: s.todos.map((t) => (goes(t, m.todos) ? { ...t, into: id } : t)) };
+}
+/** Takes a tidied note away, which brings back what it was made of. */
+export const untidied = (s: State, id: string): State => ({
+  ...s,
+  notes: s.notes.filter((n) => n.id !== id).map((n) => (n.into === id ? { ...n, into: undefined } : n)),
+  todos: s.todos.map((t) => (t.into === id ? { ...t, into: undefined } : t)),
+});
 
 /* ---------- keeping the open report in step with the circles ---------- */
 
@@ -517,8 +556,12 @@ export const actions = {
     return { added, saved: save((s) => s.addNotes(report, added)) };
   },
   moveNote(id: string, bucket: Bucket) {
-    set({ notes: state.notes.map((n) => (n.id === id ? { ...n, bucket } : n)) });
-    void save((s) => s.moveNote(id, bucket));
+    // What a tidied note was made of moves along.
+    const ids = [id, ...madeOf(state, id).notes.map((n) => n.id)];
+    set({ notes: state.notes.map((n) => (ids.includes(n.id) ? { ...n, bucket } : n)) });
+    void save(async (s) => {
+      for (const i of ids) await s.moveNote(i, bucket);
+    });
   },
   removeNote(id: string) {
     set({ notes: state.notes.filter((n) => n.id !== id) });
@@ -530,6 +573,22 @@ export const actions = {
     if (report) void save((s) => s.addNotes(report, [note]));
   },
 
+  /** Shows one note in place of several. Returns the ids of the new notes. */
+  tidy(reportId: string, merges: Merge[]): string[] {
+    const ids = merges.map(() => crypto.randomUUID() as string);
+    put(merges.reduce((s, m, i) => tidied(s, reportId, ids[i], m), state));
+    void save(async (s) => {
+      for (const [i, m] of merges.entries()) await s.tidy(ids[i], reportId, m);
+    });
+    return ids;
+  },
+  untidy(ids: string[]) {
+    put(ids.reduce(untidied, state));
+    void save(async (s) => {
+      for (const id of ids) await s.removeNote(id);
+    });
+  },
+
   addTodo(text: string) {
     if (!text.trim()) return;
     const todo: Todo = { id: crypto.randomUUID(), text: text.trim(), set: today() };
@@ -539,16 +598,21 @@ export const actions = {
   toggleTodo(id: string) {
     put(roll(state, today()));
     const report = openReport(state);
-    const on = !state.todos.find((t) => t.id === id)?.doneIn;
+    const old = state.todos.find((t) => t.id === id);
+    const on = !old?.doneIn;
+    // The database does the same: a tidied note may not say something was done when it was not.
+    if (old?.into) put(untidied(state, old.into));
     set({ todos: state.todos.map((t) => (t.id === id ? { ...t, doneIn: on ? report.id : undefined } : t)) });
     void save((s) => s.tick(id, on ? report : null));
   },
   removeTodo(id: string) {
+    const into = state.todos.find((t) => t.id === id)?.into;
+    if (into) put(untidied(state, into));
     set({ todos: state.todos.filter((t) => t.id !== id) });
     void save((s) => s.removeTodo(id));
   },
   restoreTodo(todo: Todo) {
-    set({ todos: [...state.todos, todo] });
+    set({ todos: [...state.todos, { ...todo, into: undefined }] });
     void save((s) => s.addTodo(todo));
   },
 

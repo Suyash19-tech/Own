@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Orb } from '../scene/Orb';
 import { countdown, daysBetween, longDate, shortDate } from '../lib/dates';
-import { actions, isEmpty, isSent, myCircles, notesOf, shareDay, stepsLeft, today, useStore, wins, type Report } from '../lib/store';
+import { actions, isEmpty, isSent, myCircles, shareDay, stepsLeft, today, useStore, wins, writtenIn, type Report } from '../lib/store';
 import type { Bucket } from '../lib/sort';
+import { useCanTidy } from '../lib/tidy';
 import { toast } from '../lib/toast';
 import { Dialog } from './Dialog';
 import { PickCircles } from './PickCircles';
 import { PledgeDialog } from './Pledge';
+import { TidyDialog } from './Tidy';
 
 const R = 49;
 const LEN = 2 * Math.PI * R;
@@ -19,9 +21,11 @@ export function Share({ report }: { report: Report }) {
   const [chosen, setChosen] = useState<string[]>([]);
   /** what is asked first, held on to because answering changes what is left */
   const [closing, setClosing] = useState<ReturnType<typeof stepsLeft>>(null);
+  const canTidy = useCanTidy(report);
+  const [tidying, setTidying] = useState(false);
   const now = today();
   const circles = myCircles(s);
-  const notes = notesOf(s, report.id);
+  const notes = writtenIn(s, report.id);
   const sent = isSent(report);
   const count = (b: Bucket) => notes.filter((n) => n.bucket === b).length;
   const left = Math.max(0, daysBetween(now, report.day));
@@ -103,6 +107,20 @@ export function Share({ report }: { report: Report }) {
                 ? 'It opens right away.'
                 : 'Pick one or more circles.'}
           </p>
+          {canTidy && (
+            <p className="help">
+              Some of your notes may belong together.{' '}
+              <button
+                className="link"
+                onClick={() => {
+                  setPicking(false);
+                  setTidying(true);
+                }}
+              >
+                Tidy up first
+              </button>
+            </p>
+          )}
           <div className="dialog-foot">
             <button className="link" onClick={() => setPicking(false)}>
               Cancel
@@ -112,6 +130,15 @@ export function Share({ report }: { report: Report }) {
             </button>
           </div>
         </Dialog>
+      )}
+      {tidying && (
+        <TidyDialog
+          report={report}
+          onClose={() => {
+            setTidying(false);
+            setPicking(true);
+          }}
+        />
       )}
       {closing && <PledgeDialog slot={{ home: report.id, atOnce: false }} start={closing} onClose={() => setClosing(null)} onDone={send} />}
     </section>

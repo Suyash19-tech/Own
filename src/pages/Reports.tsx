@@ -8,7 +8,7 @@ import { Received } from '../components/Reactions';
 import { Trend } from '../components/Trend';
 import { longDate, shortDate } from '../lib/dates';
 import { asMessage } from '../lib/message';
-import { answerIn, doneIn, notesOf, pastReports, pledgeOf, solvedIn, unsentReports, useStore, wins } from '../lib/store';
+import { answerIn, doneShown, notesOf, pastReports, pledgeOf, solvedIn, unsentReports, useStore, wins, writtenIn } from '../lib/store';
 import { toast } from '../lib/toast';
 
 /** Looking back: how it is going overall, and every finished report. */
@@ -23,7 +23,7 @@ export default function Reports() {
   const copy = async () => {
     if (!report) return;
     try {
-      await navigator.clipboard.writeText(asMessage(report, notesOf(s, report.id), doneIn(s, report.id), answerIn(s, report.id), pledgeOf(s, report.id), solvedIn(s, report.id)));
+      await navigator.clipboard.writeText(asMessage(report, notesOf(s, report.id), doneShown(s, report.id), answerIn(s, report.id), pledgeOf(s, report.id), solvedIn(s, report.id)));
       toast('Copied as a message');
     } catch {
       toast('The browser blocked copying. Allow clipboard access and try again.');
@@ -57,7 +57,7 @@ export default function Reports() {
         <div className="split">
           <nav className="days" aria-label="Reports">
             {reports.map((r) => {
-              const notes = notesOf(s, r.id);
+              const notes = writtenIn(s, r.id);
               return (
                 <button key={r.id} aria-current={r === report || undefined} onClick={() => setParams({ id: r.id }, { replace: true })}>
                   <b>{shortDate(r.day)}</b>

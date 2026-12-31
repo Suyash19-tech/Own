@@ -53,12 +53,13 @@ Idea: jab koi aapki poori report dekhta hai, aap khud se jhooth nahi bol paate. 
    ✅ **Profile page:** naam, ID, email, password, sign out.
    ✅ **To do page:** pehle bolo, phir karo. Tick karte hi wo report ke "Went well" me "Said it, did it" ke saath jud jata hai, aur circle ko bhi dikhta hai.
    ✅ **AI (Groq):** notes ki sorting aur "What stands out". `api/ai.ts` server par chalta hai, key browser me nahi jaati. Sab signed-in users ke liye hamesha on; sirf unke apne notes jaate hain. Ek model fail ho to doosra, dono fail to purane word-rules. Free limit poore app ke liye ek hi hai (har model 100 request/din), per user nahi.
-   ✅ **Teen agents** (`src/lib/agents.ts`, unke nirdesh `api/ai.ts` me): **Analyser** reports me sach dhoondta hai (pattern tabhi jab 2 reports me ho), **Recommender** teen kadam deta hai, **Reviewer** (doosra model, Qwen) kamzor ya ulte sujhav hata deta hai aur wajah likhta hai. Sab hat jayein to Recommender ek baar phir koshish karta hai. Din me ek baar khud, ya "Look again".
+   ✅ **Teen agents** (Python me LangGraph: `agents/graph.py`, unke nirdesh `agents/prompts.py` me): **Analyser** reports me sach dhoondta hai (pattern tabhi jab 2 reports me ho), **Recommender** teen kadam deta hai, **Reviewer** (doosra model, Qwen) kamzor ya ulte sujhav hata deta hai aur wajah likhta hai. Sab hat jayein to Recommender ek baar phir koshish karta hai. Din me ek baar khud, ya "Look again".
    ✅ **Vaada (promise):** har report me ek. "Send" dabate hi pehle pichhle vaade ka jawab (Yes / Partly / No aur kyun), phir naya vaada, phir rukawat ka plan (If / Then). Circle ko vaada aur jawab dikhte hain; rukawat aur plan database hi kisi aur ko nahi deta. Circle ke padhne ke baad vaade ke shabd nahi badalte. AI teen plan sujhata hai aur batata hai ki wahi rukawat pehle kis report me thi.
    ✅ **Ambition:** dashboard par sabse upar. Shuru me sirf apni; circles ko dikhana apni marzi. "Closer?" ka jawab hamesha private.
    ✅ **Pehla vaada aaj se** shuru hota hai aur usi report me jawab maangta hai. Uske baad wale agli report se.
    **Zaroori:** `supabase/migrations/0003_ambition.sql` Supabase me chalana hai (0001 aur 0002 chal chuki hain). Tab tak app chalta hai, bas ambition nahi dikhti.
    Test: `npm test`. `tests/local-server.ts` isi computer par Supabase ki jagah leta hai, asli project ko nahi chhuta.
+   ✅ **Tidy up:** ek hi baat ke kai notes ko AI ek line me jodne ka sujhav deta hai. Har ek par khud chunna hota hai. Numbers kabhi jode nahi jaate, asli notes bache rehte hain, aur Coach unhi ko padhta hai. **Zaroori:** `supabase/migrations/0006_tidy.sql`.
 3. App ko internet par daalna aur Google sign-in, phir asli dost ke saath 2-3 reports.
 4. **Badlav ka saboot:** "late sona pehle 5 me se 4 reports me tha, ab 1 me". Iske liye kuch reports ka data chahiye.
 5. **Remote MCP** (Supabase OAuth): har dost apne Claude se jude. Claude vaade ke baare me bhi pooch sake.

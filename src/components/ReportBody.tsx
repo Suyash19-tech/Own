@@ -1,12 +1,12 @@
 import { Check } from 'lucide-react';
 import { KEPT, SECTIONS } from '../lib/message';
-import { answerIn, doneIn, isEmpty, notesOf, pledgeOf, solvedIn, useStore, type Report } from '../lib/store';
+import { answerIn, doneShown, isEmpty, notesOf, pledgeOf, solvedIn, useStore, type Report } from '../lib/store';
 
 /** A finished report, read-only. */
 export function ReportBody({ report }: { report: Report }) {
   const s = useStore();
   const notes = notesOf(s, report.id);
-  const done = doneIn(s, report.id);
+  const done = doneShown(s, report.id);
   const answered = answerIn(s, report.id);
   const next = pledgeOf(s, report.id);
   const solved = solvedIn(s, report.id);

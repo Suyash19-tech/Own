@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { runAgents, type Agent } from '../lib/agents';
-import { ask, keepAdvice, lastAdvice, type Kept } from '../lib/ai';
+import { askCoach, keepAdvice, lastAdvice, type Kept } from '../lib/ai';
 import { history } from '../lib/history';
 import { useAccount } from '../lib/session';
 import { actions, ME, useStore } from '../lib/store';
@@ -53,7 +53,7 @@ function Look({ uid }: { uid: string }) {
       const now = latest.current;
       const read = JSON.stringify([now.ambitions[ME]?.text, history(now)]);
       const before = kept.current?.suggested ?? [];
-      const said = await runAgents(ask, now, before, setStep);
+      const said = await runAgents(askCoach, now, before, setStep);
       const next: Kept = { ...said, uid, about: read, at: Date.now(), suggested: [...before, ...said.steps.map((x) => x.do)].slice(-12) };
       setAdvice(next);
       keepAdvice(next);
@@ -163,6 +163,11 @@ function Look({ uid }: { uid: string }) {
               </ul>
             )}
             {advice.ambition && <p>{advice.ambition}</p>}
+            {!!advice.before?.length && (
+              <p className="quiet">
+                It remembered {advice.before.length} earlier {advice.before.length === 1 ? 'suggestion' : 'suggestions'}. You did {advice.before.filter((x) => x === 'done').length}.
+              </p>
+            )}
             <h3>Left out</h3>
             {!advice.reviewed ? (
               <p className="quiet">Could not check these this time.</p>

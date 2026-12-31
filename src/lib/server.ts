@@ -3,7 +3,7 @@ import { dayKey } from './dates.ts';
 import type { Bucket } from './sort.ts';
 import {
   COLORS, isEmpty, ME, openReport, solvedIn, replan, risingIds, roll,
-  type Circle, type Kept, type Member, type Note, type Person, type Plan, type Reaction, type Report, type State, type Todo,
+  type Circle, type Kept, type Member, type Merge, type Note, type Person, type Plan, type Reaction, type Report, type State, type Todo,
 } from './store.ts';
 
 const PAGE = 1000;
@@ -65,8 +65,8 @@ export function server(db: SupabaseClient, uid: string) {
         all<{ circle_id: string; user_id: string }>('invites', 'created_at', 'circle_id', 'user_id'),
         all<{ id: string; author_id: string; from_day: string; day: string }>('reports', 'from_day', 'id'),
         all<{ report_id: string; circle_id: string; opens_on: string }>('report_circles', 'opens_on', 'report_id', 'circle_id'),
-        all<{ id: string; report_id: string; text: string; bucket: Bucket }>('notes', 'created_at', 'id'),
-        all<{ id: string; text: string; done_in: string | null; created_at: string }>('todos', 'created_at', 'id'),
+        all<{ id: string; report_id: string; text: string; bucket: Bucket; merged_into?: string | null }>('notes', 'created_at', 'id'),
+        all<{ id: string; text: string; done_in: string | null; created_at: string; merged_into?: string | null }>('todos', 'created_at', 'id'),
         all<{ report_id: string; circle_id: string; user_id: string; kind: Reaction }>('reactions', 'report_id', 'circle_id', 'user_id', 'kind'),
         maybe(all<{ id: string; user_id: string; made_in: string; text: string; at_once?: boolean; created_at: string }>('promises', 'created_at', 'id')),
         maybe(all<{ promise_id: string; obstacle: string; hands: string; if_this: string; then_that: string }>('promise_plans', 'promise_id')),
@@ -97,8 +97,8 @@ export function server(db: SupabaseClient, uid: string) {
           day: r.day,
           to: Object.fromEntries(sent.filter((x) => x.report_id === r.id).map((x) => [x.circle_id, x.opens_on])),
         })),
-        notes: notes.map((n) => ({ id: n.id, reportId: n.report_id, text: n.text, bucket: n.bucket })),
-        todos: todos.map((t) => ({ id: t.id, text: t.text, set: dayKey(new Date(t.created_at)), doneIn: t.done_in ?? undefined })),
+        notes: notes.map((n) => ({ id: n.id, reportId: n.report_id, text: n.text, bucket: n.bucket, into: n.merged_into ?? undefined })),
+        todos: todos.map((t) => ({ id: t.id, text: t.text, set: dayKey(new Date(t.created_at)), doneIn: t.done_in ?? undefined, into: t.merged_into ?? undefined })),
         reactions: {},
         pledges: (promises ?? []).map((p) => {
           const plan = plans?.find((x) => x.promise_id === p.id);
@@ -121,6 +121,7 @@ export function server(db: SupabaseClient, uid: string) {
         solves: (solves ?? []).map((x) => ({ by: inn(x.user_id), slug: x.slug, title: x.title, day: x.day })),
         leetcode: accounts?.[0] && { username: accounts[0].username, synced: accounts[0].synced_at ?? undefined },
         noLeetcode: !solves,
+        noTidy: [...notes, ...todos].some((x) => x.merged_into === undefined),
         ready: {},
       };
       for (const r of reactions) ((s.reactions[`${r.report_id}@${r.circle_id}`] ??= {})[r.kind] ??= []).push(inn(r.user_id));
@@ -178,6 +179,8 @@ export function server(db: SupabaseClient, uid: string) {
       await ok(db.from('notes').insert(notes.map(({ id, text, bucket }) => ({ id, report_id, text, bucket }))));
     },
     moveNote: (id: string, bucket: Bucket) => ok(db.from('notes').update({ bucket }).eq('id', id)),
+    tidy: (id: string, r: string, m: Merge) => rpc('tidy_notes', { n: id, r, words: m.text, from_notes: m.notes, from_todos: m.todos }),
+    /** Removing a tidied note brings back what it was made of. */
     removeNote: (id: string) => ok(db.from('notes').delete().eq('id', id)),
 
     setAmbition: (text: string, shared: boolean) => rpc('set_ambition', { words: text, show_circles: shared }),
