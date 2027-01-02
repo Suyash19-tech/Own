@@ -34,12 +34,15 @@ test('the agents are sent my own notes, and nothing of a friend', () => {
 
 test('it tells who is at work, and hands over the advice at the end', async () => {
   const order: string[] = [];
-  const got = await runAgents(answer({ step: 'analyser' }, { step: 'recommender' }, { step: 'reviewer' }, { advice }), blank(today()), [], (a) => order.push(a));
-  assert.deepEqual(order, ['analyser', 'recommender', 'reviewer']);
+  const got = await runAgents(answer({ step: 'analyser' }, { did: 'analyser', n: 2 }, { step: 'recommender' }, { step: 'reviewer' }, { advice }), blank(today()), [], {
+    step: (a) => order.push(a),
+    did: (a, n) => order.push(`${a} found ${n}`),
+  });
+  assert.deepEqual(order, ['analyser', 'analyser found 2', 'recommender', 'reviewer']);
   assert.deepEqual(got, advice);
 });
 
 test('a failure halfway is a failure, with its reason', async () => {
-  await assert.rejects(runAgents(answer({ step: 'analyser' }, { error: 'x', status: 429 }), blank(today()), [], () => {}), { status: 429 });
-  await assert.rejects(runAgents(answer({ step: 'analyser' }), blank(today()), [], () => {}), /halfway/);
+  await assert.rejects(runAgents(answer({ step: 'analyser' }, { error: 'x', status: 429 }), blank(today()), [], { step() {} }), { status: 429 });
+  await assert.rejects(runAgents(answer({ step: 'analyser' }), blank(today()), [], { step() {} }), /halfway/);
 });

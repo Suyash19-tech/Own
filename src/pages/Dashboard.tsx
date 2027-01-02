@@ -15,7 +15,7 @@ function Capture({ onAdded }: { onAdded: (ids: string[]) => void }) {
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
-  // Sent here from Progress to answer its question.
+  // Sent here by the agents, or from the report being written.
   const write = useLocation().state?.write === true;
 
   const signedIn = !!useAccount();
@@ -80,7 +80,7 @@ function Capture({ onAdded }: { onAdded: (ids: string[]) => void }) {
   );
 }
 
-/** One job: write what happened, see it sorted, send it. Looking back lives on Progress. */
+/** One job: write what happened, see it sorted, send it. Looking back is on Reports and Agents. */
 export default function Dashboard() {
   const s = useStore();
   const [fresh, setFresh] = useState<string[]>([]);

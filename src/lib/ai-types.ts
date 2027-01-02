@@ -27,10 +27,18 @@ export interface Analysis {
   /** the one thing it would need to know */
   question: string;
 }
+/** A page the researcher found. */
+export interface Link {
+  title: string;
+  url: string;
+  site: string;
+}
 /** One thing the recommender suggests. */
 export interface Step {
   do: string;
   why: string;
+  /** a page to start from. Only ever one that a web search really returned */
+  link?: Link;
 }
 /** What the reviewer makes of one step. */
 export interface Check {
@@ -43,6 +51,11 @@ export interface Advice extends Analysis {
   /** what the reviewer threw out, and why */
   dropped: (Step & { problem: string })[];
   reviewed: boolean;
+  /** how many things the analyser said that were not in the reports. They are taken out */
+  corrected?: number;
+  /** what was looked up on the web, and what was found. Missing in advice from before there was a researcher */
+  topic?: string;
+  sources?: (Link & { what: string })[];
   /** what became of each earlier suggestion the agents remembered. Missing in advice from before they had a memory */
   before?: ('done' | 'on their list' | 'just suggested' | 'not taken up')[];
 }

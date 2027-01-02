@@ -31,7 +31,7 @@ async def judge(case: dict) -> list[tuple[str, bool, bool, str]]:
     await asyncio.sleep(PAUSE)
     claims = [c for _, c in case['claims']]
     analysis = {'headline': '', 'ambition': '', 'cause': '', 'question': '', 'patterns': [{'text': c, 'days': []} for c in claims]}
-    out = await graph.fact_check({**about, 'analysis': analysis, 'looks': graph.LOOKS})
+    out = await graph.fact_check({**about, 'analysis': analysis, 'looks': graph.LOOKS}, lambda _: None)
     if 'analysis' not in out:
         raise RuntimeError('The claims were not checked')
     left = {p['text'] for p in out['analysis']['patterns']}

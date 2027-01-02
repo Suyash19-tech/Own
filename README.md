@@ -17,9 +17,9 @@ Most apps ask what you did. Own asks whether the thing you said you would change
 
 ### 1. Say what it is all for
 
-Your ambition sits at the top of **Progress** and stays there for months. Every promise is a step towards it. It is private unless you choose to show it to your circles.
+Your ambition sits at the top of **Agents** and stays there for months. Every promise is a step towards it. It is private unless you choose to show it to your circles.
 
-![The dashboard, with the ambition, a place to write, the promise and the report orb](docs/screenshots/dashboard.jpg)
+![The home page, with a place to write, the promise, the report so far and the report orb](docs/screenshots/dashboard.jpg)
 
 The orb is your report: mint for what went well, pink for what went wrong, amber for what to improve. The line around it shows how close the share day is.
 
@@ -29,15 +29,16 @@ One messy line is enough, good and bad together. It works in English, Hindi and 
 
 ![Writing a messy note about the week](docs/screenshots/write.jpg)
 
-### 3. It sorts itself, and three agents read it
+### 3. It sorts itself, and four agents read it
 
-Your words land in the right column, unchanged. On **Progress**, next to how your reports compare:
+Your words land in the right column, unchanged. On **Agents** you can watch four of them work on it, one after the other, and open each one to see what it did:
 
 - the **Analyser** finds what is true in your reports, and only calls something a pattern if it is in at least two of them,
+- the **Researcher** looks up a tutorial or exercise when you are learning something, and only passes on links the search really returned,
 - the **Recommender** suggests small next steps, which go to your to-do list with one tap,
 - the **Reviewer**, a different model, checks that your reports really say what the Analyser claims, then throws out the weak steps and says why.
 
-![The sorted report, with the analyser, the recommender and the reviewer](docs/screenshots/agents.jpg)
+![The agents page: a tangle of threads is combed straight past four agents and ends in two things to do](docs/screenshots/agents.jpg)
 
 When several notes are about the same thing, **Tidy up** offers to read them as one, before and after side by side. You choose for each. It never adds up numbers, your own notes are kept, and one tap brings them back.
 
@@ -63,7 +64,13 @@ For each report you choose which circles may read it. On the share day, everybod
 
 ![Three reports of a circle side by side](docs/screenshots/circle.jpg)
 
-### 7. Answer for your promise
+### 7. Look back
+
+**Reports** keeps every report, the one you are writing included, and shows how they compare.
+
+![The reports page, with a chart of what went well and wrong in five reports](docs/screenshots/reports.jpg)
+
+### 8. Answer for your promise
 
 The next report starts with last time's promise. Yes, partly or no, and why. Then keep it, make it smaller, or let it go.
 
@@ -104,7 +111,7 @@ To look around without any of that, skip the setup and run `npm run dev`. Withou
 - **App:** React 19, TypeScript, Vite, Tailwind CSS, and three.js for the entrance.
 - **Data:** Supabase. Row level security in Postgres decides who can read what, so a report cannot be read before its share day or by a circle it was not sent to.
 - **AI:** open models on Groq, called only from the server ([`api/ai.ts`](api/ai.ts) and [`agents/llm.py`](agents/llm.py)), so the key never reaches the browser. If one model fails, another takes over, and if none answers, word rules still sort the notes.
-- **The agents:** a [LangGraph](https://github.com/langchain-ai/langgraph) graph in Python, in [`agents/graph.py`](agents/graph.py), behind a small FastAPI server. They remember what they suggested, and see from your to-do list what you did with it ([`agents/memory.py`](agents/memory.py)). What each agent is told is in [`agents/prompts.py`](agents/prompts.py). If the reviewer finds the main finding untrue, the analyser looks again, and if it refuses every suggestion, the recommender does, each once. `python -m agents.evals.reviewer` scores the reviewer on labelled examples.
+- **The agents:** a [LangGraph](https://github.com/langchain-ai/langgraph) graph in Python, in [`agents/graph.py`](agents/graph.py), behind a small FastAPI server. They remember what they suggested, and see from your to-do list what you did with it ([`agents/memory.py`](agents/memory.py)). What each agent is told is in [`agents/prompts.py`](agents/prompts.py). The researcher uses Groq's web search ([`agents/research.py`](agents/research.py)). If the reviewer finds most of the main finding untrue, the analyser looks again, and if it refuses every suggestion, the recommender does, each once. When a free limit is reached for a moment, an agent waits up to 20 seconds before it passes its work to another model. `python -m agents.evals.reviewer` scores the reviewer on labelled examples.
 
 ## Privacy
 
@@ -114,6 +121,7 @@ To look around without any of that, skip the setup and run `npm run dev`. Withou
 - Your plan, what gets in your way, and whether a report brought you closer to your ambition are never shown to anyone else.
 - Search shows a name, an ID and a colour, never an email address.
 - For the AI, your own notes, promises, to-dos, ambition and earlier suggestions are sent to Groq. Your friends' reports are not.
+- For the web search only the name of what you are learning is used, such as "LangGraph". Your notes, name and goals are not part of it. The agents are told not to search for health, money, feelings or relationships, and a word list blocks the common words for them, in English and Hinglish. A rare word can still slip past that list.
 
 ## Where it stands
 

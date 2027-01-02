@@ -1,12 +1,13 @@
 """
 The coach, as a LangGraph graph:
 
-    START -> recall -> analyser -> fact_check -> recommender -> reviewer -> remember -> END
-                          ^            |              ^             |
-                          + not true --+ (once)       + all refused + (once)
+    START -> recall -> analyser -> fact_check -> researcher -> recommender -> reviewer -> remember -> END
+                          ^            |                            ^             |
+                          + not true --+ (once)                     + all refused + (once)
 
 Recall loads what was suggested before and what became of it, and remember saves what is suggested now.
-The analyser finds what is true, and the recommender turns it into steps. The reviewer, a different model,
+The analyser finds what is true, the researcher looks up real pages when there is something to learn (only a short
+topic goes to the web, see research.py), and the recommender turns it into steps. The reviewer, a different model,
 looks twice: whether the reports really say what the analyser claims, and whether the steps would work.
 """
 
@@ -20,6 +21,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import StreamWriter
 
 from . import llm, memory, prompts
+from .research import research, safe_topic
 from .words import same
 
 LOOKS = 2  # how often the analyser may look
@@ -45,7 +47,11 @@ class State(TypedDict, total=False):
     # What the agents add
     analysis: dict
     looks: int  # how often the analyser has looked
+    settled: bool  # the analysis needs no more checking
     wrong_claims: list[dict]
+    corrected: int  # how many claims were not in the reports
+    topic: str  # what could be looked up, or ''
+    sources: list[dict]  # {title, url, site, what} each
     steps: list[dict]
     dropped: Annotated[list[dict], operator.add]
     round: int
@@ -73,9 +79,10 @@ ANALYSIS = shape(
     ambition=text(200),
     cause=text(140),
     question=text(160),
+    topic=text(50),
 )
-STEPS = shape(steps=many(shape(do=text(120), why=text(160))))
 YES_NO, NUMBER = {'type': 'boolean'}, {'type': 'integer'}
+STEPS = shape(steps=many(shape(do=text(120), why=text(160), source=NUMBER)))
 # Models fill these in alphabetical order, so they look for what is wrong before they decide.
 CLAIMS = shape(claims=many(shape(evidence=text(160), missing=text(140), number=NUMBER, supported=YES_NO, truth=text(200))))
 CHECKS = shape(
@@ -95,6 +102,11 @@ CHECKS = shape(
 
 
 # --- Small helpers ---
+
+
+def did(writer: StreamWriter, agent: str, what: list) -> None:
+    """Lets the app show what an agent came back with, while the others are still at work."""
+    writer({'did': agent, 'n': len(what)})
 
 
 def dump(**what: Any) -> str:
@@ -158,7 +170,13 @@ async def analyser(s: State, writer: StreamWriter) -> State:
     user = dump(reports=reports, suggested_before=s.get('before') or None, wrong_claims=s.get('wrong_claims') or None, **facts(s))
     single = 'There is only ONE report. Nothing can be repeating yet, so patterns is empty.' if len(reports) == 1 else ''
     job = llm.Job('analysis', f'{prompts.ANALYSE}\n{single}\n{prompts.language(user)}', user, ANALYSIS)
-    a = await llm.ask([llm.LARGE, llm.SMALL], job, lambda x: bool(x['headline'].strip()))
+    try:
+        a = await llm.ask([llm.LARGE, llm.SMALL], job, lambda x: bool(x['headline'].strip()))
+    except Exception as e:
+        if not s.get('looks'):
+            raise
+        llm.log.warning('No second look: %r', e)
+        return {'settled': True}  # what was true of the first look is still there
 
     # A pattern without two real reports behind it is only a claim.
     real = {r.get('day') for r in reports}
@@ -178,13 +196,17 @@ async def analyser(s: State, writer: StreamWriter) -> State:
             'cause': a['cause'].strip()[:240],
             'question': a['question'].strip()[:280],
         },
+        'topic': safe_topic(a['topic']),
         'looks': s.get('looks', 0) + 1,
     }
 
 
-async def fact_check(s: State) -> State:
+async def fact_check(s: State, writer: StreamWriter) -> State:
     """The reviewer's first look. What is not in the reports must not become advice."""
     a = s['analysis']
+    if s.get('settled'):
+        did(writer, 'analyser', a['patterns'])
+        return {'wrong_claims': []}
     # Each claim with where it stands: a field of the analysis, or a place in the list of patterns.
     claims = [(k, a[k]) for k in ('headline', 'ambition', 'cause', 'question') if a[k]]
     claims += [(i, p['text']) for i, p in enumerate(a['patterns'])]
@@ -194,20 +216,45 @@ async def fact_check(s: State) -> State:
         found = by_number(await llm.ask([llm.OTHER, llm.SMALL], job, lambda x: complete(x['claims'], len(claims))), 'claims')
     except Exception as e:
         llm.log.warning('Claims not checked: %r', e)
+        did(writer, 'analyser', a['patterns'])
         return {'wrong_claims': []}  # as good as it was without this look
 
     wrong = {where: found[i] for i, (where, _) in enumerate(claims, 1) if not found[i]['supported']}
-    if 'headline' in wrong and s['looks'] < LOOKS:
-        said = dict(claims)
-        return {'wrong_claims': [{'claim': said[w], 'problem': c['missing'].strip()} for w, c in wrong.items()]}
-
-    # The headline is needed, so it is cut down to what is true. Everything else can go.
+    # The headline is needed, so it is corrected, and so is what moved the ambition. Everything else can go.
     fixed = {k: '' if k in wrong else a[k] for k in ('ambition', 'cause', 'question')}
-    truth = wrong['headline']['truth'].strip()[:500] if 'headline' in wrong else ''
+    if 'ambition' in wrong:
+        fixed['ambition'] = wrong['ambition']['truth'].strip()[:320]
+    patterns = [p for i, p in enumerate(a['patterns']) if i not in wrong]
+    headline, again = a['headline'], False
+    if 'headline' in wrong:
+        truth = wrong['headline']['truth'].strip()[:500]
+        # When most of it was not true, what is left says little. Then another look is worth it.
+        if 2 * len(truth.split()) < len(headline.split()) or not truth:
+            again = s['looks'] < LOOKS
+            truth = next((p['text'] for p in patterns), truth)
+        headline = truth or headline
+    said = dict(claims)
+    if not again:
+        did(writer, 'analyser', patterns)
     return {
-        'wrong_claims': [],
-        'analysis': {**a, **fixed, 'headline': truth or a['headline'], 'patterns': [p for i, p in enumerate(a['patterns']) if i not in wrong]},
+        'wrong_claims': [{'claim': said[w], 'problem': c['missing'].strip()} for w, c in wrong.items()] if again else [],
+        'analysis': {**a, **fixed, 'headline': headline, 'patterns': patterns},
+        'corrected': s.get('corrected', 0) + len(wrong),
     }
+
+
+async def researcher(s: State, writer: StreamWriter) -> State:
+    if not s['topic']:
+        return {'sources': []}
+    writer({'step': 'researcher'})
+    sources = await research(s['topic'])
+    did(writer, 'researcher', sources)
+    return {'sources': sources}
+
+
+def numbered(sources: list[dict]) -> list[dict] | None:
+    """The pages as the models see them: without addresses, which they would only copy wrongly."""
+    return [{'number': i, 'title': x['title'], 'site': x['site'], 'what': x['what']} for i, x in enumerate(sources, 1)] or None
 
 
 async def recommender(s: State, writer: StreamWriter) -> State:
@@ -218,7 +265,8 @@ async def recommender(s: State, writer: StreamWriter) -> State:
         reports=reports,
         suggested_before=s.get('before') or None,
         already_suggested=s.get('suggested', []) if s.get('before') is None else None,
-        rejected=s.get('dropped') or None,
+        rejected=[{k: x[k] for k in ('do', 'why', 'problem')} for x in s.get('dropped', [])] or None,
+        sources=numbered(s['sources']),
         **facts(s),
     )
     job = llm.Job('steps', f'{prompts.RECOMMEND}\n{prompts.language(dump(reports=reports))}', user, STEPS)
@@ -226,18 +274,36 @@ async def recommender(s: State, writer: StreamWriter) -> State:
 
     def fresh(a: dict) -> list[dict]:
         """Leaves out what is on their list or was suggested before."""
-        steps = [{'do': x['do'].strip()[:200].removesuffix('.').removesuffix('।'), 'why': x['why'].strip()[:240]} for x in a['steps']]
+        steps = []
+        for x in a['steps']:
+            step = {'do': x['do'].strip()[:200].removesuffix('.').removesuffix('।'), 'why': x['why'].strip()[:240]}
+            if 0 < x['source'] <= len(s['sources']):
+                step['link'] = {k: s['sources'][x['source'] - 1][k] for k in ('title', 'url', 'site')}
+            steps.append(step)
         return [x for x in steps if x['do'] and not any(same(k, x['do']) for k in known)]
 
-    answer = await llm.ask([llm.LARGE, llm.SMALL], job, lambda a: bool(fresh(a)))
-    return {'steps': fresh(answer)[:3], 'round': s.get('round', 0) + 1}
+    turn = s.get('round', 0) + 1
+    try:
+        answer = await llm.ask([llm.LARGE, llm.SMALL], job, lambda a: bool(fresh(a)))
+    except Exception as e:
+        if turn == 1:
+            raise
+        llm.log.warning('No second try: %r', e)
+        return {'steps': [], 'round': turn}  # what was found is still worth showing
+    steps = fresh(answer)[:3]
+    did(writer, 'recommender', steps)
+    return {'steps': steps, 'round': turn}
 
 
 async def reviewer(s: State, writer: StreamWriter) -> State:
-    writer({'step': 'reviewer'})
     reports, steps = latest(s), s['steps']
-    user = dump(reports=reports, suggestions=[f'{i}. {x["do"]} ({x["why"]})' for i, x in enumerate(steps, 1)], **facts(s))
-    system = f'{prompts.REVIEW}\n{prompts.language(dump(reports=reports))} This goes for problem.'
+    if not steps:
+        return {'reviewed': True}
+    writer({'step': 'reviewer'})
+    found = {k: s['analysis'][k] for k in ('headline', 'patterns', 'cause')} if s.get('analysis') else None
+    user = dump(reports=reports, found=found, suggestions=[f'{i}. {x["do"]} ({x["why"]})' for i, x in enumerate(steps, 1)], sources=numbered(s.get('sources', [])), **facts(s))
+    about = f'\n{prompts.SOURCES}' if s.get('sources') else ''
+    system = f'{prompts.REVIEW}{about}\n{prompts.language(dump(reports=reports))} This goes for problem.'
     job = llm.Job('review', system, user, CHECKS, effort='low', wait=8, room=1500)
     try:
         checks = by_number(await llm.ask([llm.OTHER, llm.SMALL], job, lambda x: complete(x['checks'], len(steps))), 'checks')
@@ -251,12 +317,13 @@ async def reviewer(s: State, writer: StreamWriter) -> State:
             dropped.append({**step, 'problem': problem})
         else:
             kept.append(step)
+    did(writer, 'reviewer', dropped)
     return {'steps': kept, 'dropped': dropped, 'reviewed': True}
 
 
 def is_it_true(s: State) -> str:
-    """Back to the analyser when its headline was not true. wrong_claims is only filled when it may try again."""
-    return 'analyser' if s.get('wrong_claims') else 'recommender'
+    """Back to the analyser when little of its headline was true. wrong_claims is only filled when it may try again."""
+    return 'analyser' if s.get('wrong_claims') else 'researcher'
 
 
 def what_next(s: State) -> str:
@@ -272,13 +339,15 @@ builder = StateGraph(State, context_schema=Context)
 builder.add_node('recall', recall)
 builder.add_node('analyser', analyser)
 builder.add_node('fact_check', fact_check)
+builder.add_node('researcher', researcher)
 builder.add_node('recommender', recommender)
 builder.add_node('reviewer', reviewer)
 builder.add_node('remember', remember)
 builder.add_edge(START, 'recall')
 builder.add_edge('recall', 'analyser')
 builder.add_edge('analyser', 'fact_check')
-builder.add_conditional_edges('fact_check', is_it_true, ['analyser', 'recommender'])
+builder.add_conditional_edges('fact_check', is_it_true, ['analyser', 'researcher'])
+builder.add_edge('researcher', 'recommender')
 builder.add_edge('recommender', 'reviewer')
 builder.add_conditional_edges('reviewer', what_next, ['recommender', 'remember'])
 builder.add_edge('remember', END)
@@ -286,7 +355,7 @@ graph = builder.compile()
 
 
 async def run(sent: State, mine: memory.Memory | None = None):
-    """Yields {'step': ...} as each agent starts, and {'advice': ...} at the end."""
+    """Yields {'step': ...} as each agent starts, {'did': ..., 'n': ...} when it is done, and {'advice': ...} at the end."""
     s: State = {}
     async for mode, chunk in graph.astream(sent, context=Context(mine), stream_mode=['custom', 'values']):
         if mode == 'custom':
@@ -299,6 +368,9 @@ async def run(sent: State, mine: memory.Memory | None = None):
             'steps': s['steps'],
             'dropped': s.get('dropped', []),
             'reviewed': s['reviewed'],
+            'corrected': s.get('corrected', 0),
+            'topic': s['topic'],
+            'sources': s['sources'],
             'before': [x['outcome'] for x in s.get('before') or []],
         }
     }

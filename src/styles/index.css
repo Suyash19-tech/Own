@@ -355,6 +355,9 @@ html:has(.app) {
   gap: 8px;
   margin-bottom: 34px;
 }
+.title-tools:empty {
+  display: none;
+}
 .stepper {
   display: flex;
   padding: 3px;
@@ -593,29 +596,6 @@ textarea::placeholder {
   background: var(--mint);
 }
 
-/* Two views of one page */
-.tabs {
-  gap: 2px;
-  padding: 5px;
-  border-radius: 99px;
-  background: rgb(36 37 42 / 0.92);
-  color: #fff;
-}
-.tabs button {
-  min-height: 40px;
-  padding: 0 18px;
-  border-radius: 99px;
-  font-size: 15px;
-  font-weight: 500;
-}
-.tabs button:hover {
-  background: rgb(255 255 255 / 0.12);
-}
-.tabs [aria-pressed='true'],
-.tabs [aria-pressed='true']:hover {
-  background: #fff;
-  color: var(--ink);
-}
 /* Kept, but out of the way until asked for */
 .more {
   padding-top: 14px;
@@ -627,12 +607,6 @@ textarea::placeholder {
   color: var(--ink-2);
   font-weight: 500;
   cursor: pointer;
-}
-.found .more {
-  grid-column: 1 / -1;
-}
-.found .more h3 {
-  margin-top: 14px;
 }
 .solved {
   display: flex;
@@ -1090,7 +1064,14 @@ textarea::placeholder {
 .plot a:hover {
   background: rgb(20 22 30 / 0.06);
 }
+/* the report that is open below */
+.plot a[aria-current] {
+  background: var(--wash);
+  color: var(--ink);
+  font-weight: 600;
+}
 .trend {
+  margin-bottom: 24px;
   padding-bottom: 62px;
 }
 .tip {
@@ -1116,7 +1097,7 @@ textarea::placeholder {
 /* Reports and circle */
 .split {
   display: grid;
-  grid-template-columns: 230px minmax(0, 760px);
+  grid-template-columns: 220px minmax(0, 1fr);
   align-items: start;
   gap: 24px;
 }
@@ -1351,22 +1332,92 @@ textarea::placeholder {
   height: 28px;
 }
 
-/* Coach */
-.coach {
-  margin-top: 18px;
+/* Agents */
+/* Agents: a tangle goes in on the left, one line comes out on the right */
+.line {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 30px;
+  color: #fff;
 }
-.coach .sheet-head {
-  min-height: 34px;
+.line canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 168px;
+  pointer-events: none;
 }
-.coach h3 {
+.line button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 176px 10px 10px;
+  border-radius: 26px;
+  text-align: center;
+}
+.line b {
+  padding: 3px 14px;
+  border-radius: 99px;
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  transition: background 0.2s, color 0.2s;
+}
+.line span {
+  margin-top: 4px;
+  color: #b4b7c0;
+  font-size: 15px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.line button:not(:disabled):hover b {
+  background: rgb(255 255 255 / 0.14);
+}
+.line button[aria-pressed='true']:not(:disabled) b {
+  background: #fff;
+  color: var(--ink);
+}
+.line [data-now] span {
+  color: var(--mint);
+}
+.line :focus-visible {
+  outline-color: var(--mint);
+}
+.work {
+  min-height: 190px;
+}
+.work > * {
+  animation: rise 0.5s var(--ease) both;
+}
+.work h3 {
   color: var(--ink-2);
   font-size: 14px;
+}
+.work h3:not(:first-child) {
+  margin-top: 16px;
+}
+.work s {
+  color: var(--ink-3);
+}
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+  gap: 20px 48px;
+}
+.bench .quiet {
+  max-width: 38ch;
+  margin-top: 6px;
+  text-wrap: pretty;
+}
+.bench .patterns li:first-child {
+  border-top: 0;
 }
 .found {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 28px 48px;
-  margin-top: 14px;
 }
 .noticed {
   margin: 4px 0 14px;
@@ -1387,6 +1438,10 @@ textarea::placeholder {
   color: var(--ink-3);
   font-size: 14px;
   font-weight: 400;
+}
+.work small .link {
+  min-height: 0;
+  color: var(--ink);
 }
 .asks {
   margin-top: 16px;
@@ -1417,57 +1472,6 @@ textarea::placeholder {
 .steps .chip {
   flex: none;
 }
-.coach h3 + .quiet {
-  margin: 4px 0 20px;
-}
-.dropped {
-  margin-top: 4px;
-  color: var(--ink-2);
-  font-size: 15px;
-}
-.dropped li {
-  padding: 4px 0;
-}
-.dropped s {
-  color: var(--ink-3);
-}
-.agents {
-  display: grid;
-  gap: 8px;
-  margin-top: 12px;
-}
-.agents li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink-3);
-  transition: color 0.3s;
-}
-.agents li[data-state] {
-  color: var(--ink);
-}
-.agents i {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--line);
-}
-.agents [data-state='now'] i {
-  box-shadow: inset 0 0 0 1.5px var(--cobalt);
-  animation: at-work 1s ease-in-out infinite alternate;
-}
-.agents [data-state='done'] i {
-  background: var(--mint);
-  box-shadow: none;
-}
-@keyframes at-work {
-  to {
-    box-shadow: inset 0 0 0 6px var(--cobalt);
-  }
-}
-
 /* The ambition, above everything else */
 .ambition {
   display: flex;
@@ -1891,7 +1895,8 @@ textarea::placeholder {
     text-align: left;
   }
   .pair,
-  .found {
+  .found,
+  .bench {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1917,7 +1922,8 @@ textarea::placeholder {
   .nav-link {
     flex: 1;
     min-height: 48px;
-    padding: 0 6px;
+    padding: 0 4px;
+    font-size: 14px;
   }
   .topbar {
     padding-block: 12px 0;
@@ -1997,6 +2003,26 @@ textarea::placeholder {
   }
   .days button {
     flex: none;
+  }
+  /* The line runs down the side, next to the names */
+  .line {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: 1fr;
+    margin-bottom: 22px;
+  }
+  .line canvas {
+    width: 72px;
+    height: 100%;
+  }
+  .line button {
+    align-items: flex-start;
+    justify-content: center;
+    min-height: 74px;
+    padding: 8px 0 8px 78px;
+    text-align: left;
+  }
+  .line span {
+    margin: 0 14px;
   }
   .toast-slot {
     bottom: 88px;

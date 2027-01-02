@@ -2,9 +2,9 @@ import type { Advice } from './ai-types.ts';
 import { history } from './history.ts';
 import { duePledge, ME, type State } from './store.ts';
 
-export type Agent = 'analyser' | 'recommender' | 'reviewer';
+export type Agent = 'analyser' | 'researcher' | 'recommender' | 'reviewer';
 /** One line of the agents' answer. */
-type Line = { step: Agent } | { advice: Advice } | { error: string; status: number };
+type Line = { step: Agent } | { did: Agent; n: number } | { advice: Advice } | { error: string; status: number };
 
 /** Everything the agents get to see: my own reports, promise, to-dos and ambition. */
 export function facts(s: State, suggested: string[]) {
@@ -20,9 +20,9 @@ export function facts(s: State, suggested: string[]) {
 
 /**
  * Runs the agents, a LangGraph graph in Python (agents/graph.py). They answer with one JSON object per line:
- * which agent is at work, and in the end what they found.
+ * which agent is at work, how much each came back with, and in the end what they found.
  */
-export async function runAgents(send: (body: object) => Promise<Response>, s: State, suggested: string[], onStep: (a: Agent) => void): Promise<Advice> {
+export async function runAgents(send: (body: object) => Promise<Response>, s: State, suggested: string[], on: { step: (a: Agent) => void; did?: (a: Agent, n: number) => void }): Promise<Advice> {
   const reader = (await send(facts(s, suggested))).body!.getReader();
   const decoder = new TextDecoder();
   let rest = '';
@@ -35,7 +35,8 @@ export async function runAgents(send: (body: object) => Promise<Response>, s: St
       const line = JSON.parse(l) as Line;
       if ('advice' in line) return line.advice;
       if ('error' in line) throw Object.assign(new Error(line.error), { status: line.status });
-      onStep(line.step);
+      if ('did' in line) on.did?.(line.did, line.n);
+      else on.step(line.step);
     }
   }
 }

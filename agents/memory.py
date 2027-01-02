@@ -17,7 +17,7 @@ SETTLED = timedelta(days=2)  # before that, not having done it yet says nothing
 
 
 def outcome(suggestion: dict, todos: list[dict], now: datetime) -> str:
-    """What became of a suggestion. "To do" on the Coach card puts its exact words on the to-do list."""
+    """What became of a suggestion. "To do" on the Agents page puts its exact words on the to-do list."""
     made = datetime.fromisoformat(suggestion['created_at'])
     taken = [t for t in todos if same(t['text'], suggestion['text']) and datetime.fromisoformat(t['created_at']) >= made]
     if any(t['done_in'] for t in taken):
