@@ -5,7 +5,7 @@ import { actions, ME, myCircles, pastReports, useStore } from '../lib/store';
 import { toast } from '../lib/toast';
 import { Dialog } from './Dialog';
 
-/** The one thing all the promises are for. It stays put at the top of the dashboard. */
+/** The one thing all the promises are for. It stands above the agents, who keep it in mind. */
 export function Ambition() {
   const s = useStore();
   const [open, setOpen] = useState(false);

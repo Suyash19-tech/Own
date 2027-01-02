@@ -10,6 +10,7 @@ import { Toast } from './components/Toast';
 import { usePhase } from './lib/session';
 import Dashboard from './pages/Dashboard';
 import Reports from './pages/Reports';
+import Agents from './pages/Agents';
 import Todo from './pages/Todo';
 import Circles from './pages/Circles';
 import Circle from './pages/Circle';
@@ -20,7 +21,8 @@ import { ME, person, useStore } from './lib/store';
 const NAV = [
   { to: '/', label: 'Home' },
   { to: '/todo', label: 'To do' },
-  { to: '/reports', label: 'Progress' },
+  { to: '/reports', label: 'Reports' },
+  { to: '/agents', label: 'Agents' },
   { to: '/circles', label: 'Circles' },
 ];
 
@@ -115,6 +117,7 @@ function Shell() {
               <Route path="/" element={<Dashboard />} />
               <Route path="/todo" element={<Todo />} />
               <Route path="/reports" element={<Reports />} />
+              <Route path="/agents" element={<Agents />} />
               <Route path="/circles" element={<Circles />} />
               <Route path="/circles/:id" element={<Circle />} />
               <Route path="/profile" element={<Profile />} />

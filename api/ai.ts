@@ -268,7 +268,7 @@ async function handle(request: Request): Promise<Sorted[] | Ideas | Tidier[]> {
   if (body.task === 'sort' && typeof body.text === 'string' && body.text.trim()) {
     const raw = body.text;
     const job: Job = { system: SORT, user: raw, name: 'sorted_notes', schema: SORT_SHAPE, effort: 'low', wait: 4_000 };
-    const { notes } = await ask<{ notes: Sorted[] }>([SMALL, LARGE], job, (a) => faithful(raw, a.notes));
+    const { notes } = await ask<{ notes: Sorted[] }>([SMALL, LARGE, OTHER], job, (a) => faithful(raw, a.notes));
     return notes;
   }
   if (body.task === 'tidy' && Array.isArray(body.notes) && body.notes.length && body.notes.length <= 60) {

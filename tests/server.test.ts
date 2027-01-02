@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { addDays } from '../src/lib/dates.ts';
 import { history } from '../src/lib/history.ts';
 import { server, type Server } from '../src/lib/server.ts';
-import { answerIn, blank, circleDays, circleReports, duePledge, myInvites, notesOf, openReport, pastReports, pledgeOf, readyCount, risingIds, shareDay, tidied, today, untidied, wins, writtenIn, type State } from '../src/lib/store.ts';
+import { answerIn, blank, circleDays, circleReports, duePledge, idInPlaceOf, myInvites, notesOf, openReport, pastReports, pledgeOf, readyCount, risingIds, shareDay, tidied, today, untidied, wins, writtenIn, type State } from '../src/lib/store.ts';
 import { localServer, migrations } from './local-server.ts';
 
 let host: Awaited<ReturnType<typeof localServer>>;
@@ -197,7 +197,9 @@ test('tidying up is kept, can be done again, and goes back to the first words', 
   await kim.addNotes(r, [note('swam', 'well', a), note('did SQL', 'well', b), note('did SQL again', 'well', c)]);
   const start = await see(kim);
   const shown = (s: State) => notesOf(s, r.id).map((n) => n.text);
-  const [x, y] = [crypto.randomUUID(), crypto.randomUUID()];
+  const x = idInPlaceOf(start, [a, b]);
+  assert.ok(x > a.slice(0, 24) && x < b, 'its id sorts where the first one did');
+  const y = idInPlaceOf({ ...start, notes: [note('', 'well', x)] }, [x, c]);
   const one = { notes: [a, b], todos: [], bucket: 'well' as const, text: 'swam and did SQL' };
   const two = { notes: [x, c], todos: [], bucket: 'well' as const, text: 'swam, did SQL twice' };
 

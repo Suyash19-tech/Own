@@ -45,7 +45,7 @@ test('when one model fails or changes the words, the other gets a turn', async (
       assert.deepEqual(await r.json(), n('Ran twice'));
     }
     assert.equal(new Set(asked).size, 2);
-    answers = [() => new Response('', { status: 429 }), () => new Response('', { status: 429 })];
+    answers = Array(3).fill(() => new Response('', { status: 429 }));
     assert.equal((await sort()).status, 429, 'then the app falls back to its word rules');
   } finally {
     globalThis.fetch = real;

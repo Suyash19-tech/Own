@@ -16,7 +16,7 @@ const curve = (pts: Point[]) =>
   }, '');
 
 /** Wins rise above the line, slips hang below it. One bead per shared report. */
-export function Trend({ reports }: { reports: Report[] }) {
+export function Trend({ reports, current }: { reports: Report[]; current?: string }) {
   const s = useStore();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
@@ -50,7 +50,7 @@ export function Trend({ reports }: { reports: Report[] }) {
           <span data-part="wrong">Went wrong</span>
         </p>
       </div>
-      {data.length ? (
+      {data.length > 0 && (
         <div className="plot" ref={box}>
           <svg width={width} height={base * 2} aria-hidden="true">
             <path data-part="well" className="area" d={area(up)} />
@@ -68,7 +68,7 @@ export function Trend({ reports }: { reports: Report[] }) {
           <ol style={{ gridTemplateColumns: `repeat(${data.length}, 1fr)` }}>
             {data.map((d) => (
               <li key={d.id}>
-                <Link to={`/reports?id=${d.id}`} aria-label={`${shortDate(d.day)}: ${d.well} went well, ${d.wrong} went wrong. Open report`}>
+                <Link to={`/reports?id=${d.id}`} aria-current={d.id === current || undefined} aria-label={`${shortDate(d.day)}: ${d.well} went well, ${d.wrong} went wrong. Open report`}>
                   <span className="tip" aria-hidden="true">
                     {d.well} well, {d.wrong} wrong
                   </span>
@@ -78,8 +78,6 @@ export function Trend({ reports }: { reports: Report[] }) {
             ))}
           </ol>
         </div>
-      ) : (
-        <p className="quiet">Once your first report closes, they line up here.</p>
       )}
     </section>
   );

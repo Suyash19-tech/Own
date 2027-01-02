@@ -260,6 +260,13 @@ export function search(s: State, text: string): Person[] {
 /** Notes written together can get the very same timestamp. Rising ids keep them in the order they were written. */
 export const risingIds = (n: number) => Array.from({ length: n }, () => crypto.randomUUID() as string).sort();
 
+/** An id for the note that takes the place of these. It sorts right where the first one did, also when their timestamps are the same. */
+export function idInPlaceOf(s: State, notes: string[]): string {
+  const id: string = crypto.randomUUID();
+  const first = s.notes.find((n) => notes.includes(n.id));
+  return first ? first.id.slice(0, 24) + id.slice(24) : id;
+}
+
 /** Notes and ticked to-dos to be read as one. */
 export interface Merge {
   notes: string[];
@@ -575,7 +582,7 @@ export const actions = {
 
   /** Shows one note in place of several. Returns the ids of the new notes. */
   tidy(reportId: string, merges: Merge[]): string[] {
-    const ids = merges.map(() => crypto.randomUUID() as string);
+    const ids = merges.map((m) => idInPlaceOf(state, m.notes));
     put(merges.reduce((s, m, i) => tidied(s, reportId, ids[i], m), state));
     void save(async (s) => {
       for (const [i, m] of merges.entries()) await s.tidy(ids[i], reportId, m);
